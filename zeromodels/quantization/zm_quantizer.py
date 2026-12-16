@@ -92,9 +92,8 @@ class WeightOnlyZmQuantizer(ZmQuantizer):
 
     Swaps every eligible ``Dense`` / ``Embedding`` for its int / fp8 quantized layer
     so a repo whose ``quantization_config`` names one of these schemes builds integer
-    storage the packed checkpoint loads into. Delegates to ``quantize_model``, which
-    **clones** a functional model (its graph can't be swapped in place) and returns
-    the new model, so callers must use the returned value. Generic across models
+    storage the packed checkpoint loads into. The model was just built to receive
+    those weights, so ``quantize_model`` converts it in place. Generic across models
     (unlike the GPT-OSS-specific mxfp4 expert swap).
     """
 
@@ -106,7 +105,7 @@ class WeightOnlyZmQuantizer(ZmQuantizer):
         # skip_modules, quantize_embeddings, overrides), not just the method name,
         # so a repo asking for e.g. int4 group_size=128 with custom skips is honored.
         config = QuantizationConfig.from_dict(self.quantization_config)
-        return quantize_model(model, config)
+        return quantize_model(model, config, in_place=True)
 
 
 # quant_method -> ZmQuantizer. mxfp4 is the GPT-OSS native packed-expert swap; the

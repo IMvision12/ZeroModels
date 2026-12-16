@@ -61,10 +61,14 @@ class ZMSentenceTransformer(BaseModel):
         emb = model.encode(["a cat", "a dog"], tokenizer=tok)
 
     Args:
-        backbone_type: Encoder family (MPNet, BERT, RoBERTa, XLM-R, DistilBERT, ALBERT).
+        backbone_type: Encoder family (MPNet, BERT, RoBERTa, XLM-R, DistilBERT, ALBERT,
+            Gemma 3).
         pooling: ``\"mean\"`` | ``\"cls\"`` | ``\"max\"``.
         normalize_embeddings: If True, L2-normalize the output vectors.
         projection_dim: Optional Dense width after pooling (None = identity).
+        projection_hidden_dim: Width of an extra linear Dense placed before the
+            ``projection_dim`` one (EmbeddingGemma's two-layer projection).
+        projection_use_bias: Whether the Dense projections carry a bias.
         max_seq_len: Default tokenizer truncation length (stored in config).
         Other kwargs: forwarded to the backbone (``vocab_size``, ``embed_dim``, …).
     """
@@ -94,11 +98,20 @@ class ZMSentenceTransformer(BaseModel):
         embedding_size=None,
         num_hidden_groups=1,
         inner_group_num=1,
+        num_kv_heads=None,
+        head_dim=None,
+        query_pre_attn_scalar=256.0,
+        sliding_window=512,
+        sliding_window_pattern=6,
+        rope_theta=1000000.0,
+        rope_local_theta=10000.0,
         dropout=0.0,
         attention_dropout=0.0,
         pooling="mean",
         normalize_embeddings=True,
+        projection_hidden_dim=None,
         projection_dim=None,
+        projection_use_bias=True,
         projection_activation="linear",
         similarity_fn_name="cosine",
         max_seq_len=384,
@@ -115,6 +128,8 @@ class ZMSentenceTransformer(BaseModel):
             raise ValueError(
                 f"Unsupported projection activation: {projection_activation!r}"
             )
+        if projection_hidden_dim is not None and projection_dim is None:
+            raise ValueError("projection_hidden_dim requires projection_dim")
         if similarity_fn_name not in ("cosine", "dot"):
             raise ValueError(f"Unsupported similarity function: {similarity_fn_name!r}")
 
@@ -134,11 +149,20 @@ class ZMSentenceTransformer(BaseModel):
             embedding_size=embedding_size,
             num_hidden_groups=num_hidden_groups,
             inner_group_num=inner_group_num,
+            num_kv_heads=num_kv_heads,
+            head_dim=head_dim,
+            query_pre_attn_scalar=query_pre_attn_scalar,
+            sliding_window=sliding_window,
+            sliding_window_pattern=sliding_window_pattern,
+            rope_theta=rope_theta,
+            rope_local_theta=rope_local_theta,
             dropout=dropout,
             attention_dropout=attention_dropout,
             pooling=pooling,
             normalize_embeddings=normalize_embeddings,
+            projection_hidden_dim=projection_hidden_dim,
             projection_dim=projection_dim,
+            projection_use_bias=projection_use_bias,
             projection_activation=projection_activation,
             similarity_fn_name=similarity_fn_name,
             max_seq_len=max_seq_len,
@@ -160,9 +184,18 @@ class ZMSentenceTransformer(BaseModel):
             [sequence_output, inputs["attention_mask"]]
         )
 
+        if projection_hidden_dim is not None:
+            pooled = layers.Dense(
+                int(projection_hidden_dim),
+                use_bias=projection_use_bias,
+                name="projection_hidden",
+            )(pooled)
         if projection_dim is not None:
             pooled = layers.Dense(
-                int(projection_dim), activation=projection_activation, name="projection"
+                int(projection_dim),
+                activation=projection_activation,
+                use_bias=projection_use_bias,
+                name="projection",
             )(pooled)
             out_dim = int(projection_dim)
         else:
@@ -197,11 +230,20 @@ class ZMSentenceTransformer(BaseModel):
         self.embedding_size = embedding_size
         self.num_hidden_groups = num_hidden_groups
         self.inner_group_num = inner_group_num
+        self.num_kv_heads = num_kv_heads
+        self.head_dim = head_dim
+        self.query_pre_attn_scalar = query_pre_attn_scalar
+        self.sliding_window = sliding_window
+        self.sliding_window_pattern = sliding_window_pattern
+        self.rope_theta = rope_theta
+        self.rope_local_theta = rope_local_theta
         self.dropout = dropout
         self.attention_dropout = attention_dropout
         self.pooling = pooling
         self.normalize_embeddings = normalize_embeddings
+        self.projection_hidden_dim = projection_hidden_dim
         self.projection_dim = projection_dim
+        self.projection_use_bias = projection_use_bias
         self.projection_activation = projection_activation
         self.similarity_fn_name = similarity_fn_name
         self.max_seq_len = max_seq_len
@@ -229,6 +271,8 @@ class ZMSentenceTransformer(BaseModel):
                 "layer_norm_eps": 1e-12,
                 "pad_token_id": hf_config.get("pad_token_id", 0),
             }
+        if kind == "gemma3_text":
+            return cls._gemma3_config_from_hf(hf_config)
         result = {
             "backbone_type": kind,
             "vocab_size": hf_config["vocab_size"],
@@ -253,6 +297,61 @@ class ZMSentenceTransformer(BaseModel):
                 inner_group_num=hf_config.get("inner_group_num", 1),
             )
         return result
+
+    @staticmethod
+    def _gemma3_config_from_hf(hf_config):
+        if not hf_config.get("use_bidirectional_attention"):
+            raise ValueError(
+                "gemma3_text sentence embedding checkpoints are supported only as "
+                "bidirectional encoders (use_bidirectional_attention=true); this "
+                "config describes a causal decoder."
+            )
+        num_layers = hf_config["num_hidden_layers"]
+        pattern = hf_config.get(
+            "_sliding_window_pattern", hf_config.get("sliding_window_pattern", 6)
+        )
+        layer_types = hf_config.get("layer_types")
+        if layer_types:
+            if "full_attention" in layer_types:
+                pattern = layer_types.index("full_attention") + 1
+            else:
+                pattern = num_layers + 1
+            expected = [
+                "sliding_attention" if (i + 1) % pattern else "full_attention"
+                for i in range(num_layers)
+            ]
+            if list(layer_types) != expected:
+                raise ValueError(f"Unsupported gemma3_text layer_types: {layer_types}")
+        rope = hf_config.get("rope_parameters") or {}
+        global_rope = rope.get("full_attention") or {}
+        local_rope = rope.get("sliding_attention") or {}
+        scaling = hf_config.get("rope_scaling") or {}
+        for spec in (global_rope, local_rope, scaling):
+            if spec.get("rope_type", "default") != "default":
+                raise ValueError(f"Unsupported gemma3_text rope scaling: {spec}")
+        return {
+            "backbone_type": "gemma3_text",
+            "vocab_size": hf_config["vocab_size"],
+            "embed_dim": hf_config["hidden_size"],
+            "num_layers": num_layers,
+            "num_heads": hf_config["num_attention_heads"],
+            "num_kv_heads": hf_config["num_key_value_heads"],
+            "head_dim": hf_config["head_dim"],
+            "mlp_dim": hf_config["intermediate_size"],
+            "max_position_embeddings": hf_config["max_position_embeddings"],
+            "hidden_act": hf_config.get("hidden_activation", "gelu_pytorch_tanh"),
+            "layer_norm_eps": hf_config.get("rms_norm_eps", 1e-6),
+            "pad_token_id": hf_config.get("pad_token_id", 0),
+            "query_pre_attn_scalar": hf_config.get("query_pre_attn_scalar", 256.0),
+            "sliding_window": hf_config.get("sliding_window", 512),
+            "sliding_window_pattern": pattern,
+            "rope_theta": global_rope.get(
+                "rope_theta", hf_config.get("rope_theta", 1000000.0)
+            ),
+            "rope_local_theta": local_rope.get(
+                "rope_theta", hf_config.get("rope_local_base_freq", 10000.0)
+            ),
+        }
 
     @classmethod
     def transfer_from_hf(cls, keras_model, state_dict):
@@ -297,7 +396,7 @@ class ZMSentenceTransformer(BaseModel):
             raise ValueError(
                 "Use the ZeroModels repo loader for a converted checkpoint"
             )
-        sidecar, dense_path = cls._st_sidecar_kwargs(
+        sidecar, dense_paths = cls._st_sidecar_kwargs(
             hf_id, token=token, revision=revision
         )
         model_kwargs = cls.config_from_hf(hf_config)
@@ -310,14 +409,15 @@ class ZMSentenceTransformer(BaseModel):
         state_dict = download_hf_state_dict(hf_id, token=token, revision=revision)
         completed = False
         try:
-            if dense_path:
+            if dense_paths:
                 from .convert_sentence_transformer_hf_to_keras import (
                     load_dense_state_dict,
                 )
 
-                model._st_dense_state = load_dense_state_dict(
-                    hf_id, dense_path, token=token, revision=revision
-                )
+                model._st_dense_states = [
+                    load_dense_state_dict(hf_id, path, token=token, revision=revision)
+                    for path in dense_paths
+                ]
             with skip_mismatched_weights(skip_mismatch) as skipped:
                 cls._quantized_transfer(model, state_dict, quantization, skip_mismatch)
             completed = True
@@ -325,8 +425,8 @@ class ZMSentenceTransformer(BaseModel):
             close = getattr(state_dict, "close", None)
             if callable(close):
                 close(completed=completed)
-            if hasattr(model, "_st_dense_state"):
-                del model._st_dense_state
+            if hasattr(model, "_st_dense_states"):
+                del model._st_dense_states
         warn_skipped(skipped)
         return model
 
@@ -380,14 +480,17 @@ class ZMSentenceTransformer(BaseModel):
             "sentence_transformers.models.Transformer",
             "sentence_transformers.models.Pooling",
         ]
-        if types[:2] != allowed or types[2:] not in (
-            [],
-            ["sentence_transformers.models.Normalize"],
-            ["sentence_transformers.models.Dense"],
-            [
-                "sentence_transformers.models.Dense",
-                "sentence_transformers.models.Normalize",
-            ],
+        dense_type = "sentence_transformers.models.Dense"
+        normalize_type = "sentence_transformers.models.Normalize"
+        num_dense = types.count(dense_type)
+        if (
+            types[:2] != allowed
+            or num_dense > 2
+            or types[2:]
+            not in (
+                [dense_type] * num_dense,
+                [dense_type] * num_dense + [normalize_type],
+            )
         ):
             raise ValueError(
                 f"Unsupported Sentence Transformers module recipe in {hf_id}: {types}"
@@ -395,24 +498,36 @@ class ZMSentenceTransformer(BaseModel):
         out["pooling"] = cls._pooling_from_module_dir(
             hf_id, modules[1].get("path"), token=token, revision=revision
         )
-        out["normalize_embeddings"] = (
-            types[-1] == "sentence_transformers.models.Normalize"
-        )
-        dense_path = None
-        if "sentence_transformers.models.Dense" in types:
-            dense_path = modules[2].get("path")
-            dense = cls._dense_config(hf_id, dense_path, token=token, revision=revision)
-            out["projection_dim"] = int(dense["out_features"])
-            activation = dense.get("activation_function")
-            if activation in (None, "torch.nn.modules.linear.Identity"):
-                out["projection_activation"] = "linear"
-            elif activation == "torch.nn.modules.activation.Tanh":
-                out["projection_activation"] = "tanh"
-            else:
+        out["normalize_embeddings"] = types[-1] == normalize_type
+        dense_paths = [mod.get("path") for mod in modules[2 : 2 + num_dense]]
+        if dense_paths:
+            denses = [
+                cls._dense_config(hf_id, path, token=token, revision=revision)
+                for path in dense_paths
+            ]
+            activations = []
+            for dense in denses:
+                activation = dense.get("activation_function")
+                if activation in (None, "torch.nn.modules.linear.Identity"):
+                    activations.append("linear")
+                elif activation == "torch.nn.modules.activation.Tanh":
+                    activations.append("tanh")
+                else:
+                    raise ValueError(
+                        "Unsupported Sentence Transformers Dense activation: "
+                        f"{activation}"
+                    )
+            biases = {bool(dense.get("bias", True)) for dense in denses}
+            if len(biases) != 1 or any(a != "linear" for a in activations[:-1]):
                 raise ValueError(
-                    f"Unsupported Sentence Transformers Dense activation: {activation}"
+                    f"Unsupported Sentence Transformers Dense stack in {hf_id}: {denses}"
                 )
-        return out, dense_path
+            out["projection_use_bias"] = biases.pop()
+            out["projection_activation"] = activations[-1]
+            out["projection_dim"] = int(denses[-1]["out_features"])
+            if num_dense == 2:
+                out["projection_hidden_dim"] = int(denses[0]["out_features"])
+        return out, dense_paths
 
     @classmethod
     def _pooling_from_module_dir(cls, hf_id, rel_path, token=None, revision=None):

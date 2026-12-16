@@ -3101,6 +3101,35 @@ MODEL_TEST_CONFIGS = {
             "token_embeddings": (2, 16, 32),
         },
     },
+    # Gemma 3 text encoder with the two-Dense head (EmbeddingGemma 300M).
+    "EmbeddingGemma300M": {
+        "module": "zeromodels.sentence_transformers",
+        "model_cls": "ZMSentenceTransformer",
+        "model_type": "llm",
+        "init_kwargs": {
+            "backbone_type": "gemma3_text",
+            "vocab_size": 128,
+            "embed_dim": 32,
+            "num_layers": 3,
+            "num_heads": 2,
+            "num_kv_heads": 1,
+            "head_dim": 16,
+            "mlp_dim": 64,
+            "query_pre_attn_scalar": 16,
+            "sliding_window": 8,
+            "sliding_window_pattern": 3,
+            "projection_hidden_dim": 64,
+            "projection_dim": 24,
+            "projection_use_bias": False,
+            "max_seq_len": 32,
+        },
+        "input_factory": "modernbert_input",
+        "input_factory_kwargs": {"seq_len": 16},
+        "expected_output_shape": {
+            "embeddings": (2, 24),
+            "token_embeddings": (2, 16, 32),
+        },
+    },
     # ---- Text encoders (XLM-RoBERTa) ----
     "XLMRobertaModel": {
         "module": "zeromodels.models.xlm_roberta",
@@ -4685,6 +4714,41 @@ MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate"] = {
 }
 
 
+# EmbeddingGemma 2: the towers are keyed by vision_config / audio_config, so a
+# text_config-only build is the plain text encoder. tests/integration/
+# test_embedding_gemma.py covers the towers.
+_eg2_text = {
+    "vocab_size": 128,
+    "embed_dim": 32,
+    "mlp_dim": 64,
+    "num_layers": 3,
+    "num_heads": 4,
+    "num_kv_heads": 2,
+    "head_dim": 8,
+    "global_head_dim": 16,
+    "hidden_size_per_layer_input": 16,
+    "embedding_dim": 40,
+    "sliding_window": 4,
+    "sliding_window_pattern": 3,
+}
+for _eg2_cls, _eg2_kwargs in (
+    ("EmbeddingGemma2TextModel", _eg2_text),
+    ("EmbeddingGemma2Model", {"text_config": _eg2_text}),
+):
+    MODEL_TEST_CONFIGS[_eg2_cls] = {
+        "module": "zeromodels.models.embedding_gemma2",
+        "model_cls": _eg2_cls,
+        "model_type": "llm",
+        "init_kwargs": dict(_eg2_kwargs),
+        "input_factory": "modernbert_input",
+        "input_factory_kwargs": {"seq_len": 16},
+        "expected_output_shape": {
+            "embeddings": (2, 40),
+            "last_hidden_state": (2, 16, 40),
+        },
+    }
+
+
 # Diffusion: one ZMDiffusion entry per family (model_type). Stable Diffusion 1.x:
 # UNet + VAE + CLIP text, three disconnected paths in one functional graph. Tiny 2-level UNet at an 8x8 latent, a
 # 16px two-level VAE (x2), a 1-layer text tower padded to 16 tokens.
@@ -5040,9 +5104,8 @@ def instantiate_model(config):
     if quantization_config:
         from zeromodels.quantization import get_zm_quantizer
 
-        # Bind the result: the weight-only quantizer clones a functional graph and
-        # returns a new object (the mxfp4 expert swap mutates in place, but this
-        # path must be correct for both).
+        # Bind the result: a quantizer may return a new object (the swaps here run
+        # in place, but this path must be correct for both).
         model = get_zm_quantizer(quantization_config).preprocess_model(model)
     return model
 

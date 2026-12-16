@@ -654,7 +654,12 @@ class Gemma4Model(BaseModel):
 
 @keras.saving.register_keras_serializable(package="zeromodels")
 class Gemma4VisionModel(layers.Layer):
-    """Gemma 4 vision encoder: patch embed, rotary transformer, spatial pool."""
+    """Gemma 4 vision encoder: patch embed, rotary transformer, spatial pool.
+
+    Patches at position ``(-1, -1)`` are padding and are masked out of the attention.
+    They still pool into (meaningless) trailing soft tokens, so that every image of a
+    batch yields the same number; :func:`gemma4_valid_soft_tokens` tells which to keep.
+    """
 
     def __init__(
         self,
@@ -712,8 +717,10 @@ class Gemma4VisionModel(layers.Layer):
                 name="std_scale",
             )
 
-    def call(self, pixel_values, pixel_position_ids, attention_mask=None):
+    def call(self, pixel_values, pixel_position_ids):
         padding = ops.all(pixel_position_ids == -1, axis=-1)
+        attention_mask = ops.cast(ops.where(padding, MASK_NEG, 0.0), "float32")
+        attention_mask = attention_mask[:, None, None, :]
         h = self.patch_embedder(pixel_values, pixel_position_ids, padding)
         cos, sin = self.rotary_emb(pixel_position_ids)
         for layer in self.vlayers:
@@ -729,9 +736,7 @@ class Gemma4VisionModel(layers.Layer):
             )
         return ops.cast(hidden, h.dtype)
 
-    def compute_output_spec(
-        self, pixel_values, pixel_position_ids, attention_mask=None
-    ):
+    def compute_output_spec(self, pixel_values, pixel_position_ids):
         return keras.KerasTensor(
             (pixel_values.shape[0], None, self.hidden_size), dtype=self.compute_dtype
         )
@@ -840,7 +845,9 @@ class Gemma4AudioModel(layers.Layer):
     def compute_output_spec(self, input_features, input_features_mask=None):
         b = input_features.shape[0]
         return (
-            keras.KerasTensor((b, None, self.hidden_size), dtype=self.compute_dtype),
+            keras.KerasTensor(
+                (b, None, self.output_proj.units), dtype=self.compute_dtype
+            ),
             keras.KerasTensor((b, None), dtype="bool"),
         )
 
@@ -872,6 +879,14 @@ def gemma4_compact_valid(features, valid_mask):
     buffer = ops.zeros((n + 1, shape[-1]), dtype=flat.dtype)
     buffer = ops.scatter_update(buffer, target[:, None], flat)
     return buffer[:n]
+
+
+def gemma4_valid_soft_tokens(pixel_position_ids, num_soft_tokens, pooling_size):
+    # (b, num_soft_tokens) mask of the soft tokens pooled from real patches. Padding
+    # patches come last, so the real soft tokens are the first ones of each image.
+    valid = ops.logical_not(ops.all(ops.equal(pixel_position_ids, -1), axis=-1))
+    counts = ops.sum(ops.cast(valid, "int32"), axis=-1, keepdims=True)
+    return ops.arange(num_soft_tokens)[None, :] < counts // pooling_size**2
 
 
 def gemma4_block_sequence_ids(is_vision):
@@ -967,16 +982,24 @@ class Gemma4SoftTokenMerge(layers.Layer):
         compact: Strip padding rows before scatter (encoder-free vision, audio).
         positions_valid: Treat ``valid_source`` as ``(b, n, 2)`` position ids
             (padding marked ``(-1, -1)``) rather than a ready boolean mask.
+        pooling_size: With ``positions_valid``, the side of the square of patches
+            that was pooled into one soft token. Defaults to ``1`` (one position
+            per soft token).
     """
 
-    def __init__(self, compact, positions_valid=False, **kwargs):
+    def __init__(self, compact, positions_valid=False, pooling_size=1, **kwargs):
         super().__init__(**kwargs)
         self.compact = compact
         self.positions_valid = positions_valid
+        self.pooling_size = pooling_size
 
     def call(self, text_embeds, features, slot_mask, valid_source=None):
         if self.compact:
-            if self.positions_valid:
+            if self.positions_valid and self.pooling_size > 1:
+                valid = gemma4_valid_soft_tokens(
+                    valid_source, ops.shape(features)[1], self.pooling_size
+                )
+            elif self.positions_valid:
                 valid = ops.logical_not(ops.all(ops.equal(valid_source, -1), axis=-1))
             else:
                 valid = ops.cast(valid_source, "bool")
@@ -994,6 +1017,7 @@ class Gemma4SoftTokenMerge(layers.Layer):
         config = super().get_config()
         config["compact"] = self.compact
         config["positions_valid"] = self.positions_valid
+        config["pooling_size"] = self.pooling_size
         return config
 
 
@@ -1025,16 +1049,17 @@ def gemma4_multimodal_features(
     multimodal = ops.logical_or(
         ops.logical_or(is_image, ops.equal(input_ids, video_token_id)), is_audio
     )
-    hidden = lm.embed_scaled(ops.where(multimodal, pad_token_id, input_ids))
+    text_ids = ops.where(multimodal, pad_token_id, input_ids)
+    hidden = lm.embed_scaled(text_ids)
     if vision_model is not None:
         soft = embed_vision(vision_model(pixel_values, pixel_position_ids))
-        hidden = vision_merge(hidden, soft, is_image)
+        hidden = vision_merge(hidden, soft, is_image, pixel_position_ids)
     if audio_tower is not None:
         audio_out, out_mask = audio_tower(input_features, input_features_mask)
         audio_soft = embed_audio(audio_out)
         hidden = audio_merge(hidden, audio_soft, is_audio, out_mask)
     per_layer_inputs = (
-        lm.compute_per_layer_inputs(input_ids, hidden)
+        lm.compute_per_layer_inputs(text_ids, hidden)
         if lm.hidden_size_per_layer_input
         else None
     )
@@ -1117,7 +1142,12 @@ class Gemma4MultimodalModel(BaseModel):
                 eps=language_model.norm_eps,
                 name="embed_vision",
             )
-            vision_merge = Gemma4SoftTokenMerge(compact=False, name="vision_merge")
+            vision_merge = Gemma4SoftTokenMerge(
+                compact=True,
+                positions_valid=True,
+                pooling_size=vision_model.pooling_kernel_size,
+                name="vision_merge",
+            )
         if audio_config is not None:
             audio_tower = Gemma4AudioModel(**audio_config, name="audio_tower")
             embed_audio = Gemma4MultimodalEmbedder(
@@ -1142,7 +1172,8 @@ class Gemma4MultimodalModel(BaseModel):
                 language_model.sliding_window,
                 image_token_id,
                 video_token_id,
-                use_bidirectional_vision,
+                # The global layers stay causal, also inside an image.
+                use_bidirectional_vision=False,
                 name="full_mask",
             )
             sliding_mask_layer = Gemma4VisionBlockMask(
@@ -1309,6 +1340,16 @@ class Gemma4MultimodalModel(BaseModel):
         group = ops.cumsum(ops.cast(new_starts, "int32"), axis=1) - 1
         return ops.where(is_vision, group, ops.full_like(group, -1))
 
+    def text_token_ids(self, input_ids):
+        # The prompt with every media placeholder replaced by the pad token.
+        is_media = ops.logical_or(
+            ops.logical_or(
+                input_ids == self.image_token_id, input_ids == self.video_token_id
+            ),
+            input_ids == self.audio_token_id,
+        )
+        return ops.where(is_media, self.pad_token_id, input_ids)
+
     def fuse_embeds(
         self,
         input_ids,
@@ -1325,18 +1366,20 @@ class Gemma4MultimodalModel(BaseModel):
         is_video = input_ids == self.video_token_id
         is_audio = input_ids == self.audio_token_id
         is_vision = ops.logical_or(is_image, is_video)
-        multimodal = ops.logical_or(is_vision, is_audio)
 
-        hidden = lm.embed_scaled(ops.where(multimodal, self.pad_token_id, input_ids))
+        hidden = lm.embed_scaled(self.text_token_ids(input_ids))
 
         if pixel_values is not None and self.vision_model is not None:
-            soft = self.vision_model(
-                ops.convert_to_tensor(pixel_values),
-                ops.cast(ops.convert_to_tensor(pixel_position_ids), "int32"),
-            )
+            positions = ops.cast(ops.convert_to_tensor(pixel_position_ids), "int32")
+            soft = self.vision_model(ops.convert_to_tensor(pixel_values), positions)
             soft = self.embed_vision(soft)
-            features = ops.cast(ops.reshape(soft, (-1, lm.embed_dim)), hidden.dtype)
-            hidden = self.scatter_soft_tokens(hidden, is_image, features)
+            valid = gemma4_valid_soft_tokens(
+                positions, ops.shape(soft)[1], self.vision_model.pooling_kernel_size
+            )
+            features = self.compact_valid(soft, valid)
+            hidden = self.scatter_soft_tokens(
+                hidden, is_image, ops.cast(features, hidden.dtype)
+            )
 
         if input_features is not None and self.audio_tower is not None:
             audio_out, out_mask = self.audio_tower(
@@ -1514,7 +1557,7 @@ class Gemma4ConditionalGenerate(Gemma4MultimodalModel, BaseGeneration):
         cos_l, sin_l, cos_g, sin_g = rope
         full_mask, sliding_mask = masks
         per_layer_inputs = (
-            lm.compute_per_layer_inputs(token_ids, hidden)
+            lm.compute_per_layer_inputs(self.text_token_ids(token_ids), hidden)
             if lm.hidden_size_per_layer_input
             else None
         )

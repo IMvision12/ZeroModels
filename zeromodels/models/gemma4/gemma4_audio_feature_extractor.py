@@ -155,7 +155,8 @@ class Gemma4AudioFeatureExtractor(BaseAudioFeatureExtractor):
 
         frame_end = ops.arange(num_frames) * self.hop_length + frame_size - 1
         frame_mask = ops.take(mask, frame_end, axis=0)
-        return log_mel * ops.expand_dims(frame_mask, -1), frame_mask
+        keep = ops.cast(ops.expand_dims(frame_mask, -1), log_mel.dtype)
+        return log_mel * keep, frame_mask
 
     def call(self, raw_speech, sampling_rate=16000):
         if isinstance(raw_speech, np.ndarray) and raw_speech.ndim > 1:

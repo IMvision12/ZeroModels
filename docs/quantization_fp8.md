@@ -16,8 +16,8 @@ from zeromodels.quantization import quantize_model
 # load and quantize in one call
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="fp8")
 
-# or quantize a model you already have, in place
-quantize_model(model, "fp8")
+# or quantize a model you already have (returns a new model; see `in_place=True`)
+quantized = quantize_model(model, "fp8")
 ```
 
 Check the backend before committing to it:
@@ -60,7 +60,7 @@ from zeromodels.quantization import Fp8Config, quantize_model
 cfg = Fp8Config(skip_modules=("lm_head",))
 
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
-quantize_model(model, cfg)
+model = quantize_model(model, cfg)
 ```
 
 Because fp8 and int8 are the same size, `overrides` here is about **grid shape**, not

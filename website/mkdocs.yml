@@ -211,6 +211,7 @@ nav:
           - CLIP: clip.md
           - DeepSeek-VL: deepseek_vl.md
           - DeepSeek-VL Hybrid: deepseek_vl_hybrid.md
+          - EmbeddingGemma 2: embedding_gemma2.md
           - Gemma 3: gemma3.md
           - Gemma 3n: gemma3n.md
           - Gemma 4: gemma4.md

@@ -224,7 +224,7 @@ def test_resolve_config_group_size_and_no_shared_singleton():
 def test_weight_only_zm_quantizer_carries_full_recipe():
     """The weight-only ZmQuantizer applies the whole repo recipe (group_size,
     skip_modules, quantize_embeddings), not just the method name, and its return
-    (a new functional clone) is what gets quantized (QNT-3 + QNT-2)."""
+    is what gets quantized (QNT-3 + QNT-2)."""
     import numpy as np
 
     from zeromodels.quantization import get_zm_quantizer

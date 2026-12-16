@@ -10,6 +10,12 @@ from safetensors import safe_open
 from zeromodels.conversion.exceptions import WeightMappingError
 from zeromodels.conversion.weight_transfer_util import transfer_weights
 from zeromodels.models.bert.convert_bert_hf_to_keras import transfer_bert_weights
+from zeromodels.models.gemma3.convert_gemma3_hf_to_keras import (
+    TEXT_MAPPING as GEMMA3_TEXT_MAPPING,
+)
+from zeromodels.models.gemma3.convert_gemma3_hf_to_keras import (
+    normalize_keys as normalize_gemma3_keys,
+)
 from zeromodels.models.mpnet.convert_mpnet_hf_to_keras import (
     normalize_hf_key,
     transfer_mpnet_weights,
@@ -113,6 +119,20 @@ def transfer_local_backbone(keras_model, hf):
             transfer_weights(weight.path, weight, source)
 
 
+def transfer_gemma3_text(keras_model, hf):
+    """Copy a Gemma 3 text encoder (EmbeddingGemma)."""
+    state = normalize_gemma3_keys(hf)
+    for weight in keras_model.weights:
+        if weight.path.startswith(("projection/", "projection_hidden/")):
+            continue
+        name = weight.path.replace("/", ".")
+        for old, new in GEMMA3_TEXT_MAPPING.items():
+            name = name.replace(old, new)
+        if name not in state:
+            raise WeightMappingError(weight.path, name)
+        transfer_weights(weight.path, weight, state[name])
+
+
 # backbone_type -> encoder weight transfer (mirrors SENTENCE_TRANSFORMER_BACKBONES)
 BACKBONE_TRANSFERS = {
     "mpnet": transfer_mpnet_weights,
@@ -121,34 +141,39 @@ BACKBONE_TRANSFERS = {
     "xlm-roberta": transfer_xlm_roberta_weights,
     "distilbert": transfer_local_backbone,
     "albert": transfer_local_backbone,
+    "gemma3_text": transfer_gemma3_text,
 }
 
 
 def transfer_projection(keras_model, hf_state_dict):
-    """Copy the optional Dense projection (a separate ST module) when present."""
-    needs_proj = any(w.path.startswith("projection/") for w in keras_model.weights)
-    if not needs_proj:
+    """Copy the optional Dense projections (separate ST modules) when present."""
+    names = [
+        name
+        for name in ("projection_hidden", "projection")
+        if any(w.path.startswith(f"{name}/") for w in keras_model.weights)
+    ]
+    if not names:
         return
 
-    dense_state = getattr(keras_model, "_st_dense_state", hf_state_dict)
-    proj_kernel = proj_bias = None
-    for key, value in dense_state.items():
-        if "auto_model" in key or ".layer." in key or key.startswith("embeddings."):
-            continue
-        if key.endswith("linear.weight"):
-            proj_kernel = np.asarray(value)
-        elif key.endswith("linear.bias"):
-            proj_bias = np.asarray(value)
-    for weight in keras_model.weights:
-        path = weight.path
-        if path == "projection/kernel":
-            if proj_kernel is None:
-                raise WeightMappingError(path, "*.linear.weight")
-            transfer_weights(path, weight, proj_kernel)
-        elif path == "projection/bias":
-            if proj_bias is None:
-                raise WeightMappingError(path, "*.linear.bias")
-            transfer_weights(path, weight, proj_bias)
+    dense_states = getattr(keras_model, "_st_dense_states", [hf_state_dict])
+    if len(dense_states) != len(names):
+        raise ValueError(
+            f"Expected {len(names)} Dense module checkpoint(s), got {len(dense_states)}"
+        )
+    for name, dense_state in zip(names, dense_states):
+        tensors = {}
+        for key, value in dense_state.items():
+            if "auto_model" in key or ".layer." in key or key.startswith("embeddings."):
+                continue
+            if key.endswith(("linear.weight", "linear.bias")):
+                tensors[key.rsplit(".", 1)[-1]] = np.asarray(value)
+        for weight in keras_model.weights:
+            if not weight.path.startswith(f"{name}/"):
+                continue
+            suffix = WEIGHT_SUFFIX_MAPPING.get(weight.name, weight.name)
+            if suffix not in tensors:
+                raise WeightMappingError(weight.path, f"*.linear.{suffix}")
+            transfer_weights(weight.path, weight, tensors[suffix])
 
 
 def load_dense_state_dict(hf_id, rel_path, *, token=None, revision=None):

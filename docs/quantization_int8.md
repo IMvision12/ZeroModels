@@ -12,17 +12,14 @@ from zeromodels.quantization import quantize_model
 # load and quantize in one call
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int8")
 
-# or quantize a model you already have, in place
-quantize_model(model, "int8")
+# or quantize a model you already have
+quantized = quantize_model(model, "int8")  # a new model of the same class
+quantize_model(model, "int8", in_place=True)  # or convert it in place
 ```
 
 `quantize_model` swaps every built `Dense`, `EinsumDense`, `Embedding`, and fused MoE expert
-bank for its quantized counterpart and frees the float weights. Functional models cannot be
-mutated in place, so those are **cloned**: use the returned model.
-
-```python
-qmodel = quantize_model(vit_model, "int8")  # functional -> returns a NEW model
-```
+bank for its quantized counterpart. By default it works on a copy and leaves `model` in
+float; `in_place=True` converts `model` itself and frees its float weights.
 
 ## Int8Config
 
@@ -53,7 +50,7 @@ from zeromodels.quantization import Int8Config, quantize_model
 cfg = Int8Config(skip_modules=("lm_head", "q_proj"))
 
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
-quantize_model(model, cfg)
+model = quantize_model(model, cfg)
 ```
 
 Keeping an extra layer in float, when one measures badly:

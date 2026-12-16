@@ -29,11 +29,11 @@ The public API is `zeromodels.sentence_transformers`, separate from the upstream
 | Class | `ZMSentenceTransformer` |
 | Tokenizer | `ZMSentenceTransformerTokenizer` |
 | Selector | `backbone_type` (one architecture, pluggable encoder) |
-| Recipes | `SENTENCE_TRANSFORMER_BACKBONES` maps each `backbone_type` to its encoder builder: the `zeromodels.models` MPNet / BERT / RoBERTa / XLM-R encoders, and DistilBERT / ALBERT builders in `sentence_transformer_backbones.py` |
+| Recipes | `SENTENCE_TRANSFORMER_BACKBONES` maps each `backbone_type` to its encoder builder: the `zeromodels.models` MPNet / BERT / RoBERTa / XLM-R encoders, and DistilBERT / ALBERT / Gemma 3 builders in `sentence_transformer_backbones.py` |
 | Hub files | `zm_config.json` + `zm_preprocessor.json` + `tokenizer.json` |
 
 Supported `backbone_type` values: `mpnet`, `bert`, `roberta`, `xlm-roberta`,
-`distilbert`, `albert`.
+`distilbert`, `albert`, `gemma3_text`.
 
 ## Checkpoints
 
@@ -55,6 +55,48 @@ Supported `backbone_type` values: `mpnet`, `bert`, `roberta`, `xlm-roberta`,
 
 The `paraphrase-multilingual-mpnet-base-v2` name is historical; the checkpoint
 actually uses an XLM-RoBERTa backbone.
+
+### EmbeddingGemma 300M
+
+Google's [`embeddinggemma-300m`](https://huggingface.co/google/embeddinggemma-300m) also
+loads through `ZMSentenceTransformer`, with the `hf:` prefix. It runs Gemma 3 layers as a
+bidirectional encoder (`backbone_type="gemma3_text"`), then mean pooling → two linear
+Dense layers (768 → 3072 → 768) → L2 normalization. Inputs are limited to 2048 tokens.
+
+The repo is gated: accept the Gemma license on its page and set `HF_TOKEN` first.
+
+```python
+from zeromodels.sentence_transformers import (
+    ZMSentenceTransformer,
+    ZMSentenceTransformerTokenizer,
+)
+
+repo = "hf:google/embeddinggemma-300m"
+model = ZMSentenceTransformer.from_weights(repo)
+tokenizer = ZMSentenceTransformerTokenizer.from_weights(
+    repo, revision=model.source_revision
+)
+
+query = model.encode(
+    ["task: search result | query: Which planet is known as the Red Planet?"],
+    tokenizer=tokenizer,
+)
+documents = model.encode(
+    [
+        "title: none | text: Mars is often called the Red Planet.",
+        "title: none | text: Venus is similar to Earth in size.",
+    ],
+    tokenizer=tokenizer,
+)
+print(model.similarity(query, documents))
+```
+
+- **Prefixes**: the checkpoint expects one on every text, and `encode()` does not add it.
+  Queries take `task: <task> | query: `, documents `title: <title or none> | text: `.
+- **Shorter embeddings**: keep the first 512, 256 or 128 dimensions and L2-normalize again.
+- **Precision**: use float32 or bfloat16. Activations overflow float16.
+
+Its multimodal successor has its own page: [EmbeddingGemma 2](embedding_gemma2.md).
 
 ## Usage
 

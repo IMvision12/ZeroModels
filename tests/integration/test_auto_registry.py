@@ -464,6 +464,9 @@ _CROSS_FAMILY_EXEMPT = {
     # defined in the qwen2_vl module. The model / config are qwen2_5_vl.
     "qwen2_5_vl": {"qwen2_5_vl", "qwen2_vl"},
     "qwen2_5_vl_text": {"qwen2_5_vl", "qwen2_vl"},
+    # EmbeddingGemma 2 sees images through Gemma 4's vision tower and its
+    # preprocessing: the checkpoint's image processor IS Gemma4ImageProcessor.
+    "embedding_gemma2": {"embedding_gemma2", "gemma4"},
 }
 
 

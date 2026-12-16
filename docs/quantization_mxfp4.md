@@ -19,9 +19,11 @@ from zeromodels.quantization import quantize_model, Mxfp4Config
 # load + quantize in one call
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="mxfp4")  # ~8x smaller
 
-# or quantize a built model in place
-quantize_model(model, "mxfp4")
-quantize_model(model, Mxfp4Config(skip_modules=("lm_head",)))  # per-method config
+# or quantize a built model (returns a new model; see `in_place=True`)
+quantized = quantize_model(model, "mxfp4")
+quantized = quantize_model(
+    model, Mxfp4Config(skip_modules=("lm_head",))
+)  # per-method config
 ```
 
 **Constraint:** MXFP4 packs *fixed* 32-value blocks, so each quantized kernel's
@@ -59,7 +61,7 @@ from zeromodels.quantization import Mxfp4Config, quantize_model
 cfg = Mxfp4Config(skip_modules=("lm_head", "router"))
 
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
-quantize_model(model, cfg)
+model = quantize_model(model, cfg)
 ```
 
 ## Primitives

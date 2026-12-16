@@ -4,7 +4,10 @@ from typing import Callable, NamedTuple
 import keras
 from keras import layers, ops
 
+from zeromodels.base import BidirectionalMask
 from zeromodels.models.bert.bert_model import bert_backbone
+from zeromodels.models.gemma3.gemma3_layers import Gemma3DecoderLayer, Gemma3RMSNorm
+from zeromodels.models.gemma3.gemma3_model import gemma3_rope_tables
 from zeromodels.models.mpnet.mpnet_model import mpnet_backbone
 from zeromodels.models.roberta.roberta_model import roberta_backbone
 
@@ -306,6 +309,46 @@ def build_albert(inputs, config):
     )
 
 
+def build_gemma3_text(inputs, config):
+    """Gemma 3 text layers run as a bidirectional encoder (EmbeddingGemma)."""
+    num_kv_heads = config.num_kv_heads or config.num_heads
+    head_dim = config.head_dim or config.embed_dim // config.num_heads
+    input_ids, attention_mask = inputs["input_ids"], inputs["attention_mask"]
+
+    embedding = layers.Embedding(
+        config.vocab_size, config.embed_dim, name="token_embedding"
+    )
+    compute_dtype = embedding.compute_dtype
+    hidden = embedding(input_ids) * ops.cast(config.embed_dim**0.5, compute_dtype)
+
+    position_ids = ops.cumsum(ops.ones_like(input_ids), axis=-1) - 1
+    local_rope, global_rope = (
+        gemma3_rope_tables(position_ids, head_dim, theta, None, compute_dtype)
+        for theta in (config.rope_local_theta, config.rope_theta)
+    )
+    # ``sliding_window`` is the full width of the window, so half of it lies on
+    # either side of the query.
+    sliding_mask = BidirectionalMask(config.sliding_window // 2, name="sliding_mask")(
+        attention_mask
+    )
+    full_mask = BidirectionalMask(name="full_mask")(attention_mask)
+
+    for i in range(config.num_layers):
+        is_global = (i + 1) % config.sliding_window_pattern == 0
+        cos, sin = global_rope if is_global else local_rope
+        hidden = Gemma3DecoderLayer(
+            config.embed_dim,
+            config.mlp_dim,
+            config.num_heads,
+            num_kv_heads,
+            head_dim,
+            config.query_pre_attn_scalar,
+            config.layer_norm_eps,
+            name=f"decoder_layer_{i}",
+        )(hidden, cos, sin, attention_mask=full_mask if is_global else sliding_mask)
+    return Gemma3RMSNorm(eps=config.layer_norm_eps, name="final_norm")(hidden)
+
+
 class SentenceTransformerBackbone(NamedTuple):
     """One encoder ``ZMSentenceTransformer`` can be built on.
 
@@ -319,7 +362,7 @@ class SentenceTransformerBackbone(NamedTuple):
 
 
 # backbone_type -> encoder. MPNet / BERT / RoBERTa / XLM-R reuse the zeromodels.models
-# encoders; DistilBERT and ALBERT are built above.
+# encoders, gemma3_text reuses the Gemma 3 layers; DistilBERT and ALBERT are built above.
 SENTENCE_TRANSFORMER_BACKBONES = {
     "mpnet": SentenceTransformerBackbone(build_mpnet, token_type_ids=False),
     "bert": SentenceTransformerBackbone(build_bert, token_type_ids=True),
@@ -327,6 +370,7 @@ SENTENCE_TRANSFORMER_BACKBONES = {
     "xlm-roberta": SentenceTransformerBackbone(build_roberta, token_type_ids=True),
     "distilbert": SentenceTransformerBackbone(build_distilbert, token_type_ids=False),
     "albert": SentenceTransformerBackbone(build_albert, token_type_ids=True),
+    "gemma3_text": SentenceTransformerBackbone(build_gemma3_text, token_type_ids=False),
 }
 
 

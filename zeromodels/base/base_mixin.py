@@ -394,7 +394,7 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
             if existing is None:
                 from zeromodels.quantization import quantize_model
 
-                model = quantize_model(model, quantization)
+                model = quantize_model(model, quantization, in_place=True)
             else:
                 from zeromodels.quantization.quant_config import resolve_config
 
@@ -712,9 +712,8 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         load, and stamps ``model._quantization_config`` for save round-trips. The
         model stays quantization-agnostic; this is the sole thing that packs it.
 
-        Returns the prepared model: mxfp4 swaps experts in place and returns the same
-        object, while the generic weight-only path **clones** a functional model, so
-        the caller must use the returned value. No-op (returns ``model`` unchanged)
+        Returns the prepared model, which the caller must use in place of ``model``.
+        No-op (returns ``model`` unchanged)
         when the repo carries no ``quantization_config`` block."""
         if quantization_config:
             from zeromodels.quantization import get_zm_quantizer

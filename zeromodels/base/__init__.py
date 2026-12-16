@@ -4,6 +4,7 @@ from zeromodels.base.base_config import BaseConfig
 from zeromodels.base.base_diffusion import BaseDiffusion
 from zeromodels.base.base_generation import BaseGeneration, TextOnlyGeneration
 from zeromodels.base.base_generation_layers import (
+    BidirectionalMask,
     CausalMask,
     MediaMerge,
     TiedHead,
@@ -31,6 +32,7 @@ __all__ = [
     "TextOnlyGeneration",
     "BaseDiffusion",
     "BaseScheduler",
+    "BidirectionalMask",
     "CausalMask",
     "TiedHead",
     "MediaMerge",

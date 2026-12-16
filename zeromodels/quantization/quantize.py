@@ -3,7 +3,10 @@ import inspect
 import warnings
 
 import keras
-from keras import layers, ops
+from keras import layers
+
+from zeromodels.base import BaseModel
+from zeromodels.base.base_mixin import build_dtype_scope
 
 from .quant_config import resolve_config
 from .quantized_layers import (
@@ -13,8 +16,15 @@ from .quantized_layers import (
     QuantizedExperts,
 )
 
+QUANTIZED_LAYERS = (
+    QuantizedDense,
+    QuantizedEinsumDense,
+    QuantizedEmbedding,
+    QuantizedExperts,
+)
 
-def quantize_model(model, config="int8", group_size=32):
+
+def quantize_model(model, config="int8", group_size=32, in_place=False):
     """In-place weight-only int8 / int4 / fp8 / mxfp4 quantization of a model.
 
     Walks the layer tree and swaps every eligible built ``keras.layers.Dense``
@@ -31,16 +41,19 @@ def quantize_model(model, config="int8", group_size=32):
             (OCP 4-bit float, the format GPT-OSS ships) needs each quantized
             kernel's contracting dim to be a multiple of 32.
         group_size: int4 block size when ``config`` is a bare mode string.
+        in_place: Quantize a functional model itself instead of a copy, so the
+            float weights are never held twice. Defaults to ``False``.
+            Subclassed models are always quantized in place.
 
     Returns:
-        The model, quantized. Subclassed models are quantized in place;
-        functional models return a NEW cloned model (use the return value). The
-        resolved :class:`QuantizationConfig` is stored as
-        ``model._quantization_config``.
+        The model, quantized. A functional model (every zeromodels model) returns
+        a NEW model of the same class and leaves the original in float, unless
+        ``in_place``: use the return value. The resolved
+        :class:`QuantizationConfig` is stored as ``model._quantization_config``.
     """
     config = resolve_config(config, group_size)
     if _is_functional(model):
-        model = quantize_functional(model, config)
+        model = quantize_functional(model, config, in_place=in_place)
     else:
         _quantize_layer(model, config, "")
     model._quantization_config = config
@@ -207,7 +220,7 @@ def dequantize_model(model):
     Reverses ``QuantizedDense`` / ``QuantizedEinsumDense`` / ``QuantizedEmbedding``
     and rebuilds a fused-expert bank as its original ``...Experts`` class (via the
     ``source_class`` recorded at quantization time). Subclassed models are reverted
-    in place; functional models return a NEW cloned model. An expert bank whose
+    in place; functional models return a NEW model of the same class. An expert bank whose
     source class can't be resolved is left quantized (it still runs correctly) with
     a warning.
     """
@@ -443,13 +456,8 @@ def _dequantize_layer(layer):
 
 
 def _is_functional(model):
-    try:
-        from zeromodels.base import BaseModel
-
-        if isinstance(model, BaseModel):
-            return True
-    except Exception:
-        pass
+    if isinstance(model, BaseModel):
+        return True
     try:
         from keras.src.models.functional import Functional
 
@@ -458,132 +466,149 @@ def _is_functional(model):
         return False
 
 
-def _transfer_unquantized(src, dst):
-    # Copy float weights for layers that clone_fn left unquantized. Skip any
-    # layer that is quantized on either side (its weights are baked by clone_fn).
-    quant = (
-        QuantizedDense,
-        QuantizedEinsumDense,
-        QuantizedEmbedding,
-        QuantizedExperts,
-    )
-    for layer in dst.layers:
-        if not layer.weights or isinstance(layer, quant):
+def _sublayers(layer):
+    # Every distinct layer below (and including) ``layer``: attributes, lists, and
+    # the graph nodes of functional models, which need not be attributes.
+    seen, stack = set(), [layer]
+    while stack:
+        current = stack.pop()
+        if id(current) in seen:
             continue
-        if getattr(layer, "_quantization_config", None) is not None:
-            continue  # a recursively-quantized sub-model: weights already baked
-        try:
-            orig = src.get_layer(layer.name)
-        except ValueError:
-            continue
-        if isinstance(orig, quant) or not orig.weights:
-            continue
-        layer.set_weights([ops.convert_to_numpy(w) for w in orig.weights])
+        seen.add(id(current))
+        yield current
+        children = list(current.layers) if _is_functional(current) else []
+        for name, value in _named_children(current).items():
+            if name.startswith("_"):
+                continue
+            children.extend(value if isinstance(value, (list, tuple)) else [value])
+        stack.extend(c for c in children if isinstance(c, layers.Layer))
 
 
-def quantize_functional(model, config="int8", group_size=32):
-    """Quantize a functional model by cloning its graph with quantized layers.
+def _copy_functional(model):
+    # A new functional model with the same class, weights and dtypes.
+    if isinstance(model, BaseModel):
+        # Rebuilding from the config, unlike keras.models.clone_model, keeps the class
+        # (so ``generate`` and friends) and runs the model's own weight creation.
+        with build_dtype_scope(model.dtype_policy):
+            copy = type(model).from_config(model.get_config())
+        for name in ("_attn_implementation", "generate_args"):
+            if name in vars(model):
+                setattr(copy, name, vars(model)[name])
+    else:
 
-    In-place swap can't rewire a functional graph, so this rebuilds it via
-    ``keras.models.clone_model``, replacing eligible ``Dense`` / ``Embedding``
-    with their quantized variants (weights baked in) and copying the remaining
-    float weights. Returns a NEW model.
+        def clone_fn(layer):
+            if _is_functional(layer):
+                return _copy_functional(layer)
+            try:
+                return layer.__class__.from_config(layer.get_config())
+            except Exception:
+                # Un-cloneable layer (e.g. a python-lambda Lambda): these are
+                # stateless ops, so share the instance with the source graph.
+                return layer
+
+        copy = keras.models.clone_model(model, clone_function=clone_fn)
+    source, target = model.weights, copy.weights
+    if [tuple(w.shape) for w in source] != [tuple(w.shape) for w in target]:
+        raise ValueError(
+            f"Could not copy functional model '{model.name}': its copy has different "
+            f"weights ({len(target)} instead of {len(source)})."
+        )
+    for old, new in zip(source, target):
+        if new is not old:
+            new.assign(old)
+    return copy
+
+
+def _become(layer, new):
+    # Turn ``layer`` into ``new`` while keeping its identity. The graph, the model's
+    # attributes and tied heads all refer to a layer by identity, so a node of a
+    # functional graph can be exchanged this way without rewiring any of them.
+    state = dict(vars(new))
+    for name in ("build", "quantize"):
+        state.pop(name, None)  # keras' per-instance wrappers, bound to ``new``
+    for name in ("_inbound_nodes", "_outbound_nodes"):
+        # Move the nodes, not their list: keras' lists hold on to the old variables.
+        state[name].extend(vars(layer)[name])
+    vars(layer).clear()
+    layer.__class__ = type(new)
+    vars(layer).update(state)
+
+
+def _drop_stale_torch_params(model):
+    # On torch every layer also lists its variables' tensors as module parameters.
+    # Rebuild those lists, which would otherwise keep the replaced weights alive.
+    for layer in _sublayers(model):
+        if "_torch_params" in _named_children(layer):
+            layer._track_variables()
+
+
+def _quantized_node(layer, config):
+    # The quantized version of a layer used directly as a graph node, or None.
+    if not layer.built or isinstance(layer, QUANTIZED_LAYERS):
+        return None
+    mode = config.mode_for(layer.name)
+    if mode is None:
+        return None
+    with _build_scope(layer.path):
+        if isinstance(layer, layers.Dense):
+            return QuantizedDense.from_dense(layer, mode, config.group_size)
+        if isinstance(layer, layers.EinsumDense):
+            return QuantizedEinsumDense.from_einsum_dense(
+                layer, mode, config.group_size
+            )
+        if isinstance(layer, layers.Embedding) and config.quantize_embeddings:
+            return QuantizedEmbedding.from_embedding(layer)
+    return None
+
+
+def quantize_functional(model, config="int8", group_size=32, in_place=False):
+    """Quantize a functional model, including its nested functional sub-models.
+
+    The eligible layers that are nodes of a graph are exchanged without touching the
+    graph; those nested inside custom blocks (attention, MLP, ...) are swapped as in
+    any other model.
+
+    Returns a NEW model of the same class, or ``model`` itself when ``in_place``.
     """
     config = resolve_config(config, group_size)
-
-    def clone_fn(layer):
-        if _is_functional(layer):
-            # Nested Functional sub-model (e.g. encoder / decoder): recurse so its
-            # own graph (and its nested blocks) get quantized too. If it can't be
-            # quantized (an un-cloneable weight-capturing `Lambda` lm_head, or a
-            # scheme constraint like MXFP4's multiple-of-32 contracting dim), keep
-            # it float, but WARN, so partial quantization is never reported as
-            # complete silently.
-            try:
-                return quantize_functional(layer, config)
-            except Exception as e:
-                warnings.warn(
-                    f"Left sub-model '{getattr(layer, 'name', layer)}' in float: "
-                    f"could not quantize it ({type(e).__name__}: {str(e)[:200]}). "
-                    f"The rest of the model is still quantized.",
-                    stacklevel=2,
-                )
-                return layer
-        if isinstance(layer, layers.Dense) and layer.built:
-            mode = config.mode_for(layer.name)
-            if mode is not None:
-                return QuantizedDense.from_dense(layer, mode, config.group_size)
-        elif isinstance(layer, layers.EinsumDense) and layer.built:
-            mode = config.mode_for(layer.name)
-            if mode is not None:
-                return QuantizedEinsumDense.from_einsum_dense(
-                    layer, mode, config.group_size
-                )
-        elif isinstance(layer, layers.Embedding) and layer.built:
-            if config.quantize_embeddings and config.mode_for(layer.name) is not None:
-                return QuantizedEmbedding.from_embedding(layer)
-        try:
-            return layer.__class__.from_config(layer.get_config())
-        except Exception:
-            # Un-cloneable layer (e.g. a python-lambda Lambda for an activation /
-            # scale / mask): reuse the original instance. These are stateless ops,
-            # so sharing them with the source graph is safe.
-            return layer
-
-    try:
-        clone = keras.models.clone_model(model, clone_function=clone_fn)
-    except (ValueError, TypeError) as e:
-        raise ValueError(
-            f"Could not quantize functional model '{model.name}': cloning its graph "
-            f"failed ({type(e).__name__}: {str(e)[:160]})."
-        ) from e
-    _transfer_unquantized(model, clone)
-    # clone_fn only swaps top-level graph nodes; quantize Dense / EinsumDense /
-    # Embedding / experts nested inside custom block layers (attention, MLP, ...)
-    # via the in-place swap, so functional transformers are fully covered.
-    nested = (
-        QuantizedDense,
-        QuantizedEinsumDense,
-        QuantizedEmbedding,
-        QuantizedExperts,
-    )
-    for layer in clone.layers:
-        if isinstance(layer, nested):
-            continue
-        if getattr(layer, "_quantization_config", None) is not None:
-            continue  # already quantized as a nested sub-model
-        _quantize_layer(layer, config, layer.name)
-    clone._quantization_config = config
-    return clone
+    if not in_place:
+        model = _copy_functional(model)
+    with build_dtype_scope(model.dtype_policy):
+        graphs = [layer for layer in _sublayers(model) if _is_functional(layer)]
+        nodes = {id(node): node for graph in graphs for node in graph.layers}
+        for node in nodes.values():
+            quantized = _quantized_node(node, config)
+            if quantized is not None:
+                _become(node, quantized)
+        for node in nodes.values():
+            if not isinstance(node, QUANTIZED_LAYERS):
+                _quantize_layer(node, config, node.name)
+        # Layers the model holds outside its graph, such as a generation-only head.
+        _quantize_layer(model, config, "")
+    _drop_stale_torch_params(model)
+    # Compiled generation steps were traced with the float weights.
+    for name in ("_generate_functions", "_decode_functions"):
+        vars(model).pop(name, None)
+    model._quantization_config = config
+    return model
 
 
 def _dequantize_functional(model):
-    def clone_fn(layer):
-        if _is_functional(layer):
-            # Nested Functional sub-model: recurse so its quantized layers revert
-            # too (mirrors quantize_functional). Keep it as-is if it can't clone.
-            try:
-                return _dequantize_functional(layer)
-            except Exception:
-                return layer
-        if isinstance(layer, QuantizedDense):
-            return layer.to_dense()
-        if isinstance(layer, QuantizedEmbedding):
-            return layer.to_embedding()
-        if isinstance(layer, QuantizedEinsumDense):
-            return layer.to_einsum_dense()
-        if isinstance(layer, QuantizedExperts):
-            revived = layer.to_experts()
-            return revived if revived is not None else layer
-        try:
-            return layer.__class__.from_config(layer.get_config())
-        except Exception:
-            # Un-cloneable layer (e.g. a python-lambda Lambda for an activation /
-            # scale / mask): reuse the original instance, as quantize_functional
-            # does. Without this, dequantizing a model that quantized fine crashes.
-            return layer
-
-    clone = keras.models.clone_model(model, clone_function=clone_fn)
-    _transfer_unquantized(model, clone)
-    clone._quantization_config = None
-    return clone
+    model = _copy_functional(model)
+    revert = {
+        QuantizedDense: "to_dense",
+        QuantizedEinsumDense: "to_einsum_dense",
+        QuantizedEmbedding: "to_embedding",
+    }
+    with build_dtype_scope(model.dtype_policy):
+        graphs = [layer for layer in _sublayers(model) if _is_functional(layer)]
+        nodes = {id(node): node for graph in graphs for node in graph.layers}
+        for node in nodes.values():
+            if type(node) in revert:
+                _become(node, getattr(node, revert[type(node)])())
+        for node in nodes.values():
+            _dequantize_layer(node)
+        _dequantize_layer(model)
+    _drop_stale_torch_params(model)
+    model._quantization_config = None
+    return model

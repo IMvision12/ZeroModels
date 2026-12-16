@@ -38,11 +38,17 @@ model = Qwen3TextGenerate.from_weights(
 # or quantize a model you already built/loaded
 from zeromodels.quantization import quantize_model
 
-quantize_model(model, "int8")  # in place
-quantize_model(model, "int4", group_size=64)  # int4 block size (default 32)
-quantize_model(model, "fp8")  # float8 e4m3 (torch / jax)
-quantize_model(model, "mxfp4")  # OCP 4-bit float, fixed 32-value blocks
+quantized = quantize_model(model, "int8")  # a new model; `model` stays float
+quantized = quantize_model(model, "int4", group_size=64)  # block size (default 32)
+quantized = quantize_model(model, "fp8")  # float8 e4m3 (torch / jax)
+quantized = quantize_model(model, "mxfp4")  # OCP 4-bit float, fixed 32-value blocks
+
+quantize_model(model, "int8", in_place=True)  # convert `model` itself
 ```
+
+The result has the class of the source model, so `generate()` and the rest of its API
+keep working. `in_place=True` never holds the float and quantized weights of the whole
+model at once; `from_weights(quantization=...)` uses it.
 
 `quantization=` is wired through `from_weights` for every model (Hub Keras repos,
 bare LLM/VLM variants, **and** `hf:` repos).
@@ -74,8 +80,8 @@ cfg = QuantizationConfig(
     quantize_embeddings=True,
     overrides={"decoder_layer_0": "int8"},  # per-layer precision
 )
-quantize_model(model, cfg)
-quantize_model(model, "int4-g128")  # or a named scheme
+model = quantize_model(model, cfg)
+model = quantize_model(model, "int4-g128")  # or a named scheme
 ```
 
 **Save / load / revert.** A quantized model saves and reloads itself quantized through
@@ -96,25 +102,19 @@ model = keras.saving.load_model("model.keras")  # rebuilt quantized, weights loa
 # Replace this illustrative repo ID with your published repo:
 model = Qwen3TextGenerate.from_weights("<your-org>/qwen3-4b-int8")
 
-# Into a hand-built model, apply the quantizer first, then load_weights. For a
-# functional model preprocess_model returns a NEW (cloned) quantized model, so use it:
+# Into a hand-built model, apply the quantizer first, then load_weights:
 model.save_weights("model.weights.h5")
 skeleton = Qwen3TextGenerate.from_weights("qwen3-4b", load_weights=False)
 skeleton = get_zm_quantizer({"quant_method": "int8"}).preprocess_model(skeleton)
 skeleton.load_weights("model.weights.h5")
 
-dequantize_model(model)  # revert to float layers
+model = dequantize_model(model)  # revert to float layers
 ```
 
 **MoE and functional models:** `quantize_model` also quantizes **fused MoE
 experts** (the `gate_up_proj` / `down_proj` banks of Qwen/GLM/DeepSeek-MoE, along
-the contracted axis) and **functional / vision** models (ViT, CLIP, …). A
-functional graph can't be mutated in place, so it is **cloned**: use the
-returned model:
-
-```python
-qmodel = quantize_model(vit_model, "int8")  # functional -> returns a NEW model
-```
+the contracted axis) and **functional / vision** models (ViT, CLIP, …), including their
+nested sub-models and towers.
 
 ## Loading a pre-quantized repo (`ZmQuantizer`)
 
@@ -150,8 +150,7 @@ level** above the tensor-level `BaseQuantizer`:
 - `mxfp4` -> `Mxfp4ZmQuantizer` (GPT-OSS native: swaps the float `GptOssExperts` for
   the packed `GptOssMXFP4Experts`).
 - `int8` / `int4` / `fp8` -> `WeightOnlyZmQuantizer` (generic: swaps `Dense` /
-  `Embedding` for their quantized layers via `quantize_model`, which clones a
-  functional model, so `preprocess_model` returns the prepared model to load into).
+  `Embedding` for their quantized layers via `quantize_model`, in place).
 
 **Save round-trips itself.** The applied quantization is stamped on the model
 (`model._quantization_config`) and carried through `get_config` / `from_config`, so a
@@ -163,9 +162,8 @@ model.save("m.keras")
 reloaded = keras.saving.load_model("m.keras")  # rebuilds bf16 + mxfp4 automatically
 ```
 
-Functional models round-trip natively: Keras serializes each layer, quantized ones
-included, on its own, and the recorded `quantization_config` rides along in `get_config` /
-`from_config` so `from_config` re-applies the quantizer before the weights load.
+The recorded `quantization_config` rides along in `get_config`, and `from_config`
+re-applies the quantizer before the weights load.
 
 ## How it works
 
@@ -205,7 +203,9 @@ compute `dtype`, so `mixed_bfloat16` graphs don't upcast through float32.
 `QuantizationConfig` on the model. The swap unlocks the keras layer tracker,
 untracks the float layer, and registers the quantized one, enumerating both
 `__dict__` and (on the torch backend, where keras `Layer` is an `nn.Module`)
-`_modules`, so it finds sub-layers on every backend.
+`_modules`, so it finds sub-layers on every backend. A layer that is itself a node of a
+functional graph is converted while keeping its identity, so the graph and everything
+that refers to the layer (a tied head, a model attribute) see the quantized one.
 
 ## Components
 
@@ -222,7 +222,7 @@ class plus one file per scheme:
 | `QuantizedDense` / `QuantizedEinsumDense` / `QuantizedEmbedding` / `QuantizedExperts` | `quantized_layers.py` | weight-only drop-in layers (each holds a quantizer); `QuantizedExperts` = fused MoE expert bank, contracting-axis quantized |
 | `GptOssMXFP4Experts` | `quantized_layers.py` | GPT-OSS MoE expert bank kept in MXFP4 (native on-disk format), dequantized in `call` (top-k sparse on decode) |
 | `QuantizationConfig` / `Int8Config` / `Int4Config` / `Fp8Config` / `Mxfp4Config` / `SCHEMES` | `quant_config.py` | recipe (mode, group_size, skip_modules, quantize_embeddings, overrides) + per-method configs + named presets |
-| `quantize_model` / `quantize_functional` | `quantize.py` | model surgery: clone (functional models) / in-place (non-functional) |
+| `quantize_model` / `quantize_functional` | `quantize.py` | model surgery: on a copy (functional models, unless `in_place`) / in place (non-functional) |
 | `quantize_skeleton` / `quantize_and_load` | `quantize.py` | legacy no-float path for **unbuilt** (non-functional) models; unused now that every model is functional |
 | `ZmQuantizer` / `Mxfp4ZmQuantizer` / `WeightOnlyZmQuantizer` / `get_zm_quantizer` | `zm_quantizer.py` | model-level quantizers (transformers `HfQuantizer` analog): read a repo's `quantization_config` and swap in packed / int layers before load; dispatched by `quant_method` |
 | `dequantize_model` | `quantize.py` | revert quantized layers back to float |
@@ -286,13 +286,8 @@ Worked examples (int4, ≈ 0.55 B/param):
   for the logit projection keep working: `QuantizedEmbedding` exposes a
   dequantizing `embeddings` property.
 - **Functional models are fully covered**, including Denses nested in custom
-  blocks and nested `Functional` sub-models (encoder/decoder): after cloning the
-  graph, the in-place swap descends into each block and recurses into sub-models.
-  Functional **encoder-decoder ASR** (Whisper / Speech2Text / Moonshine) is the
-  exception: it's *partially* quantized (cloneable parts like the encoder), but
-  the decoder's weight-capturing `Lambda` lm_head can't be cloned so it stays
-  float, and `clone_model` returns a plain `Functional` (dropping cached-
-  generation methods), so quantized ASR is forward-only, not for `generate()`.
+  blocks and nested `Functional` sub-models (encoder/decoder, vision and audio towers).
+  A copy is rebuilt from the model's config, so its class and methods are kept.
 - **fp8 is torch / jax only.** TensorFlow lacks the float8 casts, so `"fp8"`
   raises a clear error there: use `"int8"` for a tf-portable ~4× option. fp8's
   `float8_e4m3fn` storage also does not round-trip through Keras `.weights.h5` (the
