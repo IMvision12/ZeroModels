@@ -129,6 +129,7 @@ class SigLIPImageProcessor(BaseImageProcessor):
                 (self.image_resolution, self.image_resolution),
                 interpolation="bicubic",
                 antialias=True,
+                data_format="channels_last",
             )
 
         if self.do_center_crop:
@@ -161,6 +162,7 @@ class SigLIPImageProcessor(BaseImageProcessor):
             (new_height, new_width),
             interpolation="bicubic",
             antialias=True,
+            data_format="channels_last",
         )
 
         y_start = (new_height - target_size) // 2

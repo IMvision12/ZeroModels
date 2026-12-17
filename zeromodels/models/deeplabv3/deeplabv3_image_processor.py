@@ -175,7 +175,10 @@ def deeplabv3_post_process_semantic_segmentation(
         if channel_axis == 0:
             logits = np.transpose(logits, (0, 2, 3, 1))
         resized = keras.ops.image.resize(
-            logits, (target_size[0], target_size[1]), interpolation="bilinear"
+            logits,
+            (target_size[0], target_size[1]),
+            interpolation="bilinear",
+            data_format="channels_last",
         )
         pred_mask = np.argmax(keras.ops.convert_to_numpy(resized)[0], axis=-1)
     else:

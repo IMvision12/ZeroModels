@@ -278,6 +278,7 @@ def stretch_preprocess_crop(
         (target_length, target_length),
         interpolation="bilinear",
         antialias=True,
+        data_format="channels_last",
     )
     tensor = tensor / 255.0
     mean = keras.ops.reshape(

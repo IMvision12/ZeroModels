@@ -79,7 +79,9 @@ class EoMTImageProcessor(BaseImageProcessor):
         image = keras.ops.convert_to_tensor(image, dtype="float32")
         image = keras.ops.expand_dims(image, axis=0)
 
-        image = keras.ops.image.resize(image, (new_h, new_w), interpolation="bilinear")
+        image = keras.ops.image.resize(
+            image, (new_h, new_w), interpolation="bilinear", data_format="channels_last"
+        )
 
         image = image / 255.0
 
@@ -181,7 +183,10 @@ def unpad_and_resize_masks(
     # (1, Q, mH, mW) -> (1, mH, mW, Q) for keras resize
     mask_4d = keras.ops.transpose(mask_logits, (0, 2, 3, 1))
     mask_full = keras.ops.image.resize(
-        mask_4d, (model_size, model_size), interpolation="bilinear"
+        mask_4d,
+        (model_size, model_size),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
     # (1, S, S, Q) -> (1, Q, S, S)
     mask_full = keras.ops.transpose(mask_full, (0, 3, 1, 2))
@@ -191,7 +196,10 @@ def unpad_and_resize_masks(
     # (1, Q, rH, rW) -> (1, rH, rW, Q)
     mask_cropped_4d = keras.ops.transpose(mask_cropped, (0, 2, 3, 1))
     mask_final = keras.ops.image.resize(
-        mask_cropped_4d, (target_h, target_w), interpolation="bilinear"
+        mask_cropped_4d,
+        (target_h, target_w),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
     # (1, tH, tW, Q) -> (1, Q, tH, tW)
     mask_final = keras.ops.transpose(mask_final, (0, 3, 1, 2))

@@ -62,7 +62,10 @@ def preprocess_image(
     image_t = ops.convert_to_tensor(image.astype(np.float32) / 256.0)
     image_4d = ops.expand_dims(image_t, 0)
     resized = ops.image.resize(
-        image_4d, (target_size, target_size), interpolation="bilinear"
+        image_4d,
+        (target_size, target_size),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
     resized = resized * 256.0
     resized = ops.clip(resized, 0, 255)

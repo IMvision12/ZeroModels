@@ -13,8 +13,9 @@ class Gemma3nImageProcessor(BaseImageProcessor):
     Fixed-size square resize, rescale to ``[0, 1]`` then normalize with
     ``image_mean`` / ``image_std``. Each image yields
     ``vision_soft_tokens_per_image`` soft tokens from the MobileNet-V5 tower.
-    Returns ``{"pixel_values": (num_images, size, size, 3)}`` channels-last (the
-    layout the Keras :class:`MobileNetV5Encoder` consumes).
+    Returns ``{"pixel_values": (num_images, size, size, 3)}``, or
+    ``(num_images, 3, size, size)`` when ``keras.config.image_data_format()`` is
+    ``"channels_first"``, the layout the model is built for.
 
     Args:
         size: Target square side in pixels. Defaults to ``768``.
@@ -69,7 +70,10 @@ class Gemma3nImageProcessor(BaseImageProcessor):
             arr = arr * self.rescale_factor
             arr = (arr - mean) / std  # (H, W, 3), channels-last
             pixel_values.append(arr)
-        return {"pixel_values": ops.stack(pixel_values, axis=0)}
+        pixel_values = ops.stack(pixel_values, axis=0)
+        if keras.config.image_data_format() == "channels_first":
+            pixel_values = ops.transpose(pixel_values, (0, 3, 1, 2))
+        return {"pixel_values": pixel_values}
 
     def get_config(self):
         config = super().get_config()

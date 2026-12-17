@@ -409,6 +409,26 @@ def gemma4_multimodal_input(
     }
 
 
+def gemma3n_audio_input(
+    batch_size=2, frames=64, mel_bins=128, soft_tokens=6, audio_token_id=113
+):
+    """One clip per row for Gemma 3n, alternating between half-length, padded clips and
+    full ones. Every clip takes ``soft_tokens`` slots, between its begin (112) and end
+    (114) tokens."""
+    rng = np.random.RandomState(0)
+    row = [5, 8, 112, *[audio_token_id] * soft_tokens, 114, 9, 11]
+    ids = np.tile(np.array(row, dtype="int32"), (batch_size, 1))
+    mask = np.ones((batch_size, frames), dtype=bool)
+    mask[::2, frames // 2 :] = False
+    features = rng.standard_normal((batch_size, frames, mel_bins)).astype("float32")
+    return {
+        "input_ids": ops.convert_to_tensor(ids),
+        "attention_mask": ops.ones(ids.shape, dtype="int32"),
+        "input_features": ops.convert_to_tensor(features),
+        "input_features_mask": ops.convert_to_tensor(mask),
+    }
+
+
 def granite_speech5_input(batch_size=2, frames=16, feat_dim=32):
     """Stacked log-mel features + padding mask for the Granite Speech 5.0 CTC
     conformer encoder (``feat_dim == num_mel_bins * 4``)."""

@@ -62,7 +62,11 @@ class DeepseekVLHybridImageProcessor(BaseImageProcessor):
         new_h = max(round(h * delta), self.min_size)
         new_w = max(round(w * delta), self.min_size)
         x = keras.ops.image.resize(
-            image, (new_h, new_w), interpolation=interpolation, antialias=True
+            image,
+            (new_h, new_w),
+            interpolation=interpolation,
+            antialias=True,
+            data_format="channels_last",
         )
         canvas = keras.ops.full((1, target, target, 3), 0.0, dtype="float32")
         canvas = canvas + keras.ops.reshape(

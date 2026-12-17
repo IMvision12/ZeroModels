@@ -621,6 +621,79 @@ def test_image_processor_resize_actually_runs(name):
     )
 
 
+def _in_both_data_formats(fn):
+    """``fn(data_format)`` under each global Keras image layout."""
+    original = keras.config.image_data_format()
+    try:
+        for data_format in DATA_FORMATS:
+            keras.config.set_image_data_format(data_format)
+            yield fn(data_format)
+    finally:
+        keras.config.set_image_data_format(original)
+
+
+PIL_ONLY = {"KimiK25ImageProcessor", "LocateAnythingImageProcessor"}
+
+
+@pytest.mark.parametrize("name", sorted(IMAGE_PROCESSORS))
+def test_image_processor_follows_the_global_data_format(name):
+    pil = _synthetic((200, 300))
+    images = [pil] if name in PIL_ONLY else [pil, np.asarray(pil)]
+    for image in images:
+
+        def run(data_format):
+            out = IMAGE_PROCESSORS[name]()(image)
+            return out if isinstance(out, dict) else {"pixel_values": out}
+
+        last, first = _in_both_data_formats(run)
+        assert last.keys() == first.keys()
+        for key, value in last.items():
+            if not hasattr(value, "shape"):
+                assert first[key] == value
+                continue
+            expected = _as_numpy(value)
+            # Images move their channels; patch sequences, masks and sizes do not.
+            if expected.ndim >= 4 and expected.shape[-1] == 3:
+                expected = np.moveaxis(expected, -1, -3)
+            np.testing.assert_allclose(_as_numpy(first[key]), expected, atol=1e-4)
+
+
+# Post-processing that resizes: model -> (function, takes a spatial feature map, args).
+POST_PROCESSORS = {
+    "beit": ("beit_post_process_semantic_segmentation", True, ([(30, 20)] * 2,)),
+    "deeplabv3": ("deeplabv3_post_process_semantic_segmentation", True, ((30, 20),)),
+    "depth_anything_v1": ("depth_anything_v1_post_process_depth", True, ((30, 20),)),
+    "depth_anything_v2": ("depth_anything_v2_post_process_depth", True, ((30, 20),)),
+    "segformer": ("segformer_post_process_semantic_segmentation", True, ((30, 20),)),
+    "eomt": ("unpad_and_resize_masks", False, (32, 30, 20)),
+    "maskformer": ("unpad_and_resize_masks", False, (32, 30, 20)),
+    "sam": ("sam_post_process_masks", False, ((30, 20), (32, 21), 32)),
+}
+
+
+@pytest.mark.parametrize("name", list(POST_PROCESSORS))
+def test_post_processing_ignores_the_global_data_format(name):
+    function, spatial, args = POST_PROCESSORS[name]
+    module = importlib.import_module(f"zeromodels.models.{name}.{name}_image_processor")
+    channels = 1 if name.startswith("depth") else 5
+    shape = (2, 8, 8, channels) if spatial else (1, 4, 8, 8)
+    if name == "sam":
+        shape = (1, 2, 3, 8, 8)
+    outputs = np.random.RandomState(0).standard_normal(shape).astype("float32")
+
+    def run(data_format):
+        x = outputs
+        if spatial and data_format == "channels_first":
+            x = np.transpose(x, (0, 3, 1, 2))
+        result = getattr(module, function)(x, *args)
+        if isinstance(result, dict):
+            result = result["segmentation"]
+        return np.stack([_as_numpy(r) for r in result])
+
+    last, first = _in_both_data_formats(run)
+    np.testing.assert_allclose(first, last, atol=1e-5)
+
+
 @pytest.mark.parametrize(
     "height,width",
     [

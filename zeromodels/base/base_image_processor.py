@@ -157,6 +157,7 @@ class BaseImageProcessor(PreprocessorMixin):
                 size=(self.size["height"], self.size["width"]),
                 interpolation=self.resample,
                 antialias=self.antialias,
+                data_format="channels_last",
             )
         if self.do_center_crop:
             height, width = image.shape[1], image.shape[2]

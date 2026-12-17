@@ -596,6 +596,8 @@ class Gemma3nAudioSSCPConvBlock(layers.Layer):
             strides=self.stride_size,
             padding="valid",
             use_bias=False,
+            # (time, mel, channels) whatever the global image data format is.
+            data_format="channels_last",
             name="conv",
         )
         f_in_padded = input_freq_dim + self.manual_padding[0] + self.manual_padding[1]
@@ -1051,7 +1053,11 @@ class Gemma3nAudioConformerLightConv1d(layers.Layer):
         x = glu(x, axis=-1)
         x = ops.pad(x, [[0, 0], [self.causal_padding, 0], [0, 0]])
         x = ops.depthwise_conv(
-            x, ops.cast(self.depthwise_kernel, x.dtype), strides=1, padding="valid"
+            x,
+            ops.cast(self.depthwise_kernel, x.dtype),
+            strides=1,
+            padding="valid",
+            data_format="channels_last",
         )
         x = clip_activations(x, self.gradient_clipping)
         x = self.conv_norm(x)

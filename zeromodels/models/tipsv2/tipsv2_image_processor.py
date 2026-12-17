@@ -47,6 +47,7 @@ class Tipsv2ImageProcessor(BaseImageProcessor):
                 (self.image_resolution, self.image_resolution),
                 interpolation=self.resample,
                 antialias=True,
+                data_format="channels_last",
             )
         if self.do_normalize:
             image = self.normalize_image(

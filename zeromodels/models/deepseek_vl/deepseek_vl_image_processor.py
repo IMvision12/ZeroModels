@@ -57,7 +57,11 @@ class DeepseekVLImageProcessor(BaseImageProcessor):
 
         x = keras.ops.convert_to_tensor(image, dtype="float32")[None]
         x = keras.ops.image.resize(
-            x, (new_h, new_w), interpolation="bicubic", antialias=True
+            x,
+            (new_h, new_w),
+            interpolation="bicubic",
+            antialias=True,
+            data_format="channels_last",
         )
 
         canvas = keras.ops.full(

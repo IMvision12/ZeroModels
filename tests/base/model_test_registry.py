@@ -4778,6 +4778,31 @@ MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate"] = {
     "input_factory": "causal_lm_input",
     "expected_output_shape": {"logits": (2, 6, 128)},
 }
+# The same class with its audio tower, on clips of unequal length. The vision tower has one
+# fixed 294M-parameter architecture, too large to build here.
+MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate_audio"] = {
+    "module": "zeromodels.models.gemma3n",
+    "model_cls": "Gemma3nConditionalGenerate",
+    "model_type": "llm",
+    "init_kwargs": {
+        "text_config": {**_g3n_text, "vocab_size_per_layer_input": 112},
+        "audio_config": {
+            "vocab_size": 16,
+            "vocab_offset": 112,
+            "hidden_size": 32,
+            "conf_num_hidden_layers": 2,
+            "conf_num_attention_heads": 4,
+            "conf_attention_chunk_size": 4,
+            "conf_attention_context_left": 5,
+            "sscp_conv_channel_size": (16, 8),
+        },
+        "audio_token_id": 113,
+        "audio_soft_tokens_per_image": 6,
+    },
+    "input_factory": "gemma3n_audio_input",
+    "placeholder_input_ids": True,
+    "expected_output_shape": {"logits": (2, 12, 128)},
+}
 
 
 # Diffusion: one ZMDiffusion entry per family (model_type). Stable Diffusion 1.x:
