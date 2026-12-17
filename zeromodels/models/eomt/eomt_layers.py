@@ -246,6 +246,7 @@ class EoMTEmbeddings(layers.Layer):
             size=(grid_size, grid_size),
             interpolation="bilinear",
             antialias=True,
+            data_format="channels_last",
         )
         pos_embed = ops.reshape(pos_embed, (1, grid_size * grid_size, embed_dim))
         self.position_embeddings.assign(pos_embed)

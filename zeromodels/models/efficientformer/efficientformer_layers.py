@@ -173,6 +173,7 @@ class EfficientFormerAttention4D(layers.Layer):
             size=(self.resolution, self.resolution),
             interpolation="bilinear",
             antialias=True,
+            data_format="channels_last",
         )
         source_biases = ops.reshape(
             source_biases,

@@ -254,7 +254,9 @@ class QwenImageResample(layers.Layer):
         x2 = ops.reshape(x, (b * t, h, w, c))
 
         if self._upsample:
-            x2 = ops.image.resize(x2, (h * 2, w * 2), interpolation="nearest")
+            x2 = ops.image.resize(
+                x2, (h * 2, w * 2), interpolation="nearest", data_format="channels_last"
+            )
             x2 = self.spatial_conv(x2)
             out_c = self.dim // 2
             out_h, out_w = h * 2, w * 2

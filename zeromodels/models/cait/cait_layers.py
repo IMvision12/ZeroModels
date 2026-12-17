@@ -238,6 +238,7 @@ class CaiTAddPositionEmbs(layers.Layer):
             size=[self.grid_h, self.grid_w],
             interpolation=self.resize_mode,
             antialias=True,
+            data_format="channels_last",
         )
 
         spatial_pos_embed = ops.reshape(

@@ -172,6 +172,7 @@ class PvtStagePositions(layers.Layer):
             (self.grid_h, self.grid_w),
             interpolation=self.resize_mode,
             antialias=True,
+            data_format="channels_last",
         )
         spatial = ops.reshape(spatial, (1, self.grid_h * self.grid_w, c))
         pe = ops.concatenate([cls_pe, spatial], axis=1) if self.has_cls else spatial

@@ -376,6 +376,7 @@ class MaxViTRelPosBias(layers.Layer):
             size=(self.vocab_height, self.vocab_width),
             interpolation="bicubic",
             antialias=True,
+            data_format="channels_last",
         )
         bias = ops.squeeze(bias, axis=-1)
         self.relative_position_bias_table.assign(bias)
