@@ -2,6 +2,7 @@ import keras
 from keras import layers, ops, utils
 
 from zeromodels.base import BaseModel
+from zeromodels.base.base_position import PatchMixingDense
 from zeromodels.conversion import copy_weights_by_path_suffix
 from zeromodels.utils import standardize_input_shape
 
@@ -14,7 +15,7 @@ MLP_MIXER_HUB_SIBLINGS = frozenset({"MLPMixerModel", "MLPMixerImageClassify"})
 
 def mixer_block(
     x,
-    patches,
+    grid,
     filters,
     token_mlp_dim,
     channel_mlp_dim,
@@ -26,7 +27,7 @@ def mixer_block(
 
     Args:
         x: input tensor.
-        patches: int, the number of patches (sequence length) for token mixing.
+        grid: tuple of int, ``(height, width)`` of the patch grid mixed by the token MLP.
         filters: int, the number of output filters for channel mixing.
         token_mlp_dim: int, hidden dimension for token mixing MLP.
         channel_mlp_dim: int, hidden dimension for channel mixing MLP.
@@ -45,16 +46,22 @@ def mixer_block(
         axis=-1, epsilon=1e-6, name=f"blocks_{block_idx}_layernorm_1"
     )(x)
     x_t = layers.Permute((2, 1), name=f"blocks_{block_idx}_permute_1")(x)
-    x_t = layers.Dense(
+    x_t = PatchMixingDense(
         token_mlp_dim,
+        grid=grid,
+        patch_axes="input",
         name=f"blocks_{block_idx}_dense_1",
         kernel_initializer="glorot_uniform",
     )(x_t)
     x_t = layers.Activation("gelu", name=f"blocks_{block_idx}_gelu_1")(x_t)
     if drop_rate > 0:
         x_t = layers.Dropout(drop_rate, name=f"blocks_{block_idx}_dropout_1")(x_t)
-    x_t = layers.Dense(
-        patches, name=f"blocks_{block_idx}_dense_2", kernel_initializer="glorot_uniform"
+    x_t = PatchMixingDense(
+        grid[0] * grid[1],
+        grid=grid,
+        patch_axes="output",
+        name=f"blocks_{block_idx}_dense_2",
+        kernel_initializer="glorot_uniform",
     )(x_t)
     x_t = layers.Permute((2, 1), name=f"blocks_{block_idx}_permute_2")(x_t)
     x = layers.Add(name=f"blocks_{block_idx}_add_1")([inputs, x_t])
@@ -130,8 +137,8 @@ def mlp_mixer_backbone_feature(
     if data_format == "channels_first":
         x = layers.Permute((2, 3, 1))(x)
 
-    num_patches = (height // patch_size) * (width // patch_size)
-    x = layers.Reshape((num_patches, embed_dim))(x)
+    grid = (height // patch_size, width // patch_size)
+    x = layers.Reshape((grid[0] * grid[1], embed_dim))(x)
 
     token_mlp_dim = int(embed_dim * mlp_ratio[0])
     channel_mlp_dim = int(embed_dim * mlp_ratio[1])
@@ -141,7 +148,7 @@ def mlp_mixer_backbone_feature(
         drop_path = drop_rate + drop_path_rate * (i / depths)
         x = mixer_block(
             x,
-            num_patches,
+            grid,
             embed_dim,
             token_mlp_dim,
             channel_mlp_dim,

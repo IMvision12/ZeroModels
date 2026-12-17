@@ -1,7 +1,9 @@
 import keras
+import numpy as np
 from keras import layers, ops
 
 from zeromodels.base.base_attention import fused_attention
+from zeromodels.base.base_position import resample_grid, square_side, stored_array
 from zeromodels.models.qwen3_moe.qwen3_moe_layers import Qwen3MoeSparseBlock
 
 
@@ -100,6 +102,22 @@ class InternVLVisionEmbeddings(layers.Layer):
             trainable=True,
         )
         self.built = True
+
+    def load_own_variables(self, store):
+        source = store["1"].shape[1]
+        if source == self.num_positions:
+            super().load_own_variables(store)
+            return
+        src = square_side(source - 1, self.name)
+        dst = self.image_size // self.patch_size
+        stored = stored_array(store, "1")
+        grid = stored[0, 1:].reshape(src, src, self.embed_dim)
+        resized = resample_grid(grid, (dst, dst), "bicubic")
+        resized = resized.reshape(1, dst * dst, self.embed_dim)
+        self.cls_token.assign(store["0"])
+        self.position_embeddings.assign(
+            np.concatenate([stored[:, :1], resized], axis=1)
+        )
 
     def interpolated_pos_embed(self, grid_h, grid_w):
         if grid_h * grid_w + 1 == self.num_positions and grid_h == grid_w:

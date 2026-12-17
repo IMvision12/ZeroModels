@@ -505,6 +505,25 @@ class SwinV2Attention(layers.Layer):
 
         self.built = True
 
+    def load_own_variables(self, store):
+        variables = self._trainable_variables + self._non_trainable_variables
+        # The coordinate table and index follow from the window size: for another
+        # window keep the ones computed in `build`. The position MLP carries over.
+        derived = (self.relative_coords_table, self.relative_position_index)
+        keep = [
+            str(i)
+            for i, v in enumerate(variables)
+            if any(v is d for d in derived)
+            and str(i) in store
+            and tuple(store[str(i)].shape) != tuple(v.shape)
+        ]
+        if not keep:
+            super().load_own_variables(store)
+            return
+        for i, v in enumerate(variables):
+            if str(i) not in keep:
+                v.assign(store[str(i)])
+
     def with_mask(self, attn, mask, length):
         mask_windows = ops.shape(mask)[1]
         attn = ops.reshape(attn, [-1, mask_windows, self.num_heads, length, length])

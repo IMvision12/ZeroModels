@@ -132,6 +132,7 @@ def swinv2_block(
         proj_drop=dropout_rate,
         data_format=data_format,
         block_prefix=name,
+        name=f"{name}_attn",
     )
 
     attended_x = attention_layer([shifted_x, window_size, attention_mask])

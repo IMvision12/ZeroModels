@@ -108,14 +108,23 @@ class Tipsv2DptReadout(layers.Layer):
 class Tipsv2DptFeaturesToDepth(layers.Layer):
     """Soft-argmax depth: ``relu(logits)+min -> normalize over bins -> @ bin_centers``.
 
-    Input logits ``(B, H, W, num_bins)`` (channels-last), output depth ``(B, H, W)``.
+    Input logits ``(B, H, W, num_bins)``, or ``(B, num_bins, H, W)`` in
+    ``channels_first``. Output depth ``(B, H, W)``.
     """
 
-    def __init__(self, num_depth_bins=256, min_depth=0.001, max_depth=10.0, **kwargs):
+    def __init__(
+        self,
+        num_depth_bins=256,
+        min_depth=0.001,
+        max_depth=10.0,
+        data_format="channels_last",
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.num_depth_bins = num_depth_bins
         self.min_depth = min_depth
         self.max_depth = max_depth
+        self.data_format = data_format
 
     def build(self, input_shape):
         centers = np.linspace(
@@ -130,10 +139,11 @@ class Tipsv2DptFeaturesToDepth(layers.Layer):
         self.built = True
 
     def call(self, depth_logits):
+        axis = 1 if self.data_format == "channels_first" else -1
         probs = ops.relu(depth_logits) + self.min_depth
-        probs = probs / ops.sum(probs, axis=-1, keepdims=True)
+        probs = probs / ops.sum(probs, axis=axis, keepdims=True)
         return ops.tensordot(
-            probs, ops.cast(self.bin_centers, probs.dtype), axes=[[-1], [0]]
+            probs, ops.cast(self.bin_centers, probs.dtype), axes=[[axis], [0]]
         )
 
     def get_config(self):
@@ -143,6 +153,7 @@ class Tipsv2DptFeaturesToDepth(layers.Layer):
                 "num_depth_bins": self.num_depth_bins,
                 "min_depth": self.min_depth,
                 "max_depth": self.max_depth,
+                "data_format": self.data_format,
             }
         )
         return config
