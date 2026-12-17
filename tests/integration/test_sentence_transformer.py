@@ -105,6 +105,8 @@ def test_all_published_sentence_transformer_variants_are_in_offline_registry():
         "paraphrase-MiniLM-L3-v2",
         "distiluse-base-multilingual-cased-v1",
         "distiluse-base-multilingual-cased-v2",
+        "embeddinggemma-300m",
+        "embeddinggemma-2",
     }
     registered = {
         name.removeprefix("ZMSentenceTransformer_")
@@ -112,6 +114,12 @@ def test_all_published_sentence_transformer_variants_are_in_offline_registry():
         if name.startswith("ZMSentenceTransformer_")
     }
     assert registered == {name.replace("-", "_") for name in published}
+
+
+def test_causal_gemma3_is_not_accepted_as_a_sentence_encoder():
+    # Gemma 3 text checkpoints share EmbeddingGemma 300M's model type.
+    with pytest.raises(ValueError, match="bidirectional"):
+        ZMSentenceTransformer.config_from_hf({"model_type": "gemma3_text"})
 
 
 @pytest.mark.parametrize(

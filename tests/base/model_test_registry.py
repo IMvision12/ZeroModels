@@ -3101,8 +3101,8 @@ MODEL_TEST_CONFIGS = {
             "token_embeddings": (2, 16, 32),
         },
     },
-    # Gemma 3 text encoder with the two-Dense head (EmbeddingGemma 300M).
-    "EmbeddingGemma300M": {
+    # Gemma 3 text encoder with the two-Dense head.
+    "ZMSentenceTransformer_embeddinggemma_300m": {
         "module": "zeromodels.sentence_transformers",
         "model_cls": "ZMSentenceTransformer",
         "model_type": "llm",
@@ -3130,8 +3130,8 @@ MODEL_TEST_CONFIGS = {
             "token_embeddings": (2, 16, 32),
         },
     },
-    # Gemma 4 text layers as a bidirectional encoder (EmbeddingGemma 2).
-    "EmbeddingGemma2SentenceTransformer": {
+    # Gemma 4 text layers as a bidirectional encoder.
+    "ZMSentenceTransformer_embeddinggemma_2": {
         "module": "zeromodels.sentence_transformers",
         "model_cls": "ZMSentenceTransformer",
         "model_type": "llm",
@@ -4683,6 +4683,43 @@ MODEL_TEST_CONFIGS["Gemma4ConditionalGenerate"] = {
     "init_kwargs": {"text_config": dict(_g4["init_kwargs"])},
     "input_factory": _g4["input_factory"],
     "expected_output_shape": {"logits": (2, 6, 128)},
+}
+# The same class with its vision and audio towers, on images and clips of unequal size.
+MODEL_TEST_CONFIGS["Gemma4ConditionalGenerate_vision_audio"] = {
+    "module": _g4["module"],
+    "model_cls": "Gemma4ConditionalGenerate",
+    "model_type": "llm",
+    "init_kwargs": {
+        "text_config": {
+            **_g4["init_kwargs"],
+            "hidden_size_per_layer_input": 8,
+            "vocab_size_per_layer_input": 128,
+        },
+        "vision_config": {
+            "hidden_size": 48,
+            "num_layers": 1,
+            "num_heads": 3,
+            "num_kv_heads": 3,
+            "head_dim": 16,
+            "intermediate_size": 64,
+            "patch_size": 4,
+            "position_embedding_size": 32,
+            "pooling_kernel_size": 3,
+        },
+        "audio_config": {
+            "hidden_size": 32,
+            "num_layers": 1,
+            "num_heads": 4,
+            "conv_channels": (128, 4),
+            "output_proj_dims": 40,
+        },
+        "image_token_id": 120,
+        "audio_token_id": 121,
+        "video_token_id": 122,
+    },
+    "input_factory": "gemma4_multimodal_input",
+    "placeholder_input_ids": True,
+    "expected_output_shape": {"logits": (2, 21, 128)},
 }
 # gemma4_unified mirrors gemma4: the encoder-free towers are keyed by vision_config /
 # audio_config, so a text_config-only build is a plain Gemma 4 text generator.

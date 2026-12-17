@@ -14,7 +14,6 @@ from tests.base.model_test_registry import (
     instantiate_model,
 )
 from zeromodels.base.base_mixin import build_dtype_scope
-from zeromodels.models.gemma4 import Gemma4ConditionalGenerate
 from zeromodels.quantization import dequantize_model, quantize_model
 from zeromodels.quantization.quantized_layers import QuantizedDense, QuantizedEmbedding
 
@@ -26,7 +25,7 @@ MODELS = [
     "Gemma4UnifiedConditionalGenerate",
     "Gemma3nTextModel",
     "Gemma3nConditionalGenerate",
-    "EmbeddingGemma2SentenceTransformer",
+    "ZMSentenceTransformer_embeddinggemma_2",
     "GptOssTextGenerate",
     "Qwen3TextGenerate",
 ]
@@ -87,65 +86,10 @@ def test_quantized_model_generates_from_its_own_weights(name):
     assert ids.ravel()[0] == logits[0, -1].argmax()
 
 
-def multimodal_gemma4():
-    text = {
-        **MODEL_TEST_CONFIGS["Gemma4Model"]["init_kwargs"],
-        "hidden_size_per_layer_input": 8,
-        "vocab_size_per_layer_input": 128,
-    }
-    vision = {
-        "hidden_size": 48,
-        "num_layers": 1,
-        "num_heads": 3,
-        "num_kv_heads": 3,
-        "head_dim": 16,
-        "intermediate_size": 64,
-        "patch_size": 4,
-        "position_embedding_size": 32,
-        "pooling_kernel_size": 3,
-    }
-    audio = {
-        "hidden_size": 32,
-        "num_layers": 1,
-        "num_heads": 4,
-        "conv_channels": (128, 4),
-        "output_proj_dims": 40,
-    }
-    keras.utils.set_random_seed(0)
-    return Gemma4ConditionalGenerate(
-        text_config=text,
-        vision_config=vision,
-        audio_config=audio,
-        image_token_id=120,
-        audio_token_id=121,
-        video_token_id=122,
-    )
-
-
-def multimodal_inputs():
-    rng = np.random.default_rng(0)
-    # A 3x6-patch image (2 soft tokens) in room for 36 patches, and 48 audio frames.
-    pixels = np.zeros((1, 36, 48), dtype="float32")
-    pixels[0, :18] = rng.random((18, 48))
-    positions = -np.ones((1, 36, 2), dtype="int32")
-    grid = np.meshgrid(np.arange(6), np.arange(3))
-    positions[0, :18] = np.stack(grid, axis=-1).reshape(-1, 2)
-    ids = np.array([[5, 120, 120, 7, *[121] * 12, 9, 11]], dtype="int32")
-    return {
-        "input_ids": ids,
-        "attention_mask": np.ones_like(ids),
-        "pixel_values": pixels,
-        "pixel_position_ids": positions,
-        "input_features": rng.normal(size=(1, 48, 128)).astype("float32"),
-        "input_features_mask": np.ones((1, 48), dtype=bool),
-    }
-
-
 @pytest.mark.parametrize("dtype", ("float32", "bfloat16"))
 def test_gemma4_with_towers(dtype):
     with build_dtype_scope(dtype):
-        model = multimodal_gemma4()
-    inputs = multimodal_inputs()
+        model, inputs = build("Gemma4ConditionalGenerate_vision_audio")
     before = outputs(model, inputs)["logits"]
     quantized = quantize_model(model, "int8")
     logits = quantized(inputs, training=False)["logits"]
@@ -158,7 +102,8 @@ def test_gemma4_with_towers(dtype):
     media = {k: v for k, v in inputs.items() if k not in ("input_ids",)}
     media.pop("attention_mask")
     ids = quantized.generate(inputs["input_ids"], max_new_tokens=2, **media)
-    assert numpy(ids).ravel()[0] == numpy(logits)[0, -1].argmax()
+    # The last row is the one without text padding.
+    assert numpy(ids)[-1].ravel()[0] == numpy(logits)[-1, -1].argmax()
 
 
 def test_in_place_frees_the_float_weights():
