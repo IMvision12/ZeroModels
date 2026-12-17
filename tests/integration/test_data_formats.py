@@ -281,6 +281,8 @@ def test_channels_first_matches_channels_last(model_name):
         # "_1"-suffixed layer names that the post-clear cf build does not, which
         # breaks the exact-path weight copy below.
         keras.backend.clear_session()
+        # The same weights on every run, so that a failure can be reproduced.
+        keras.utils.set_random_seed(0)
         keras.config.set_image_data_format("channels_last")
         model_cl = model_cls(**config["init_kwargs"])
         # Generative VLM inputs are built from the model's own input signature;

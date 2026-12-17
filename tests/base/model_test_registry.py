@@ -737,12 +737,15 @@ MODEL_TEST_CONFIGS = {
             "decoder_num_layers": 3,
             "decoder_n_points": [3, 6, 3],
             "image_size": 320,
+            # Few queries: picking the top 300 of random scores meets near-ties, which
+            # rounding differences between layouts or backends put in another order.
+            "num_queries": 10,
             "num_classes": 80,
         },
         "input_shape": (2, 320, 320, 3),
         "expected_output_shape": {
-            "logits": (2, 300, 80),
-            "pred_boxes": (2, 300, 4),
+            "logits": (2, 10, 80),
+            "pred_boxes": (2, 10, 4),
         },
     },
     "DETRDetect": {
