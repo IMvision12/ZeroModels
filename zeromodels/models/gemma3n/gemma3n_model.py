@@ -982,7 +982,9 @@ def gemma3n_multimodal_features(
         mel_mask = ops.logical_not(ops.cast(input_features_mask, "bool"))
         audio_out, audio_mask = audio_tower(input_features, mel_mask)
         pad_id = audio_vocab_offset + audio_vocab_size - 1
-        pad_emb = embed_audio(input_ids=ops.full((1, 1), pad_id, dtype="int32"))
+        # Derived from an input so it is a graph op: a constant id would be embedded once,
+        # with the weights the model is built with, and ignore the ones loaded later.
+        pad_emb = embed_audio(input_ids=ops.full_like(ids[:1, :1], pad_id))
         a_soft = audio_pad(embed_audio(inputs_embeds=audio_out), audio_mask, pad_emb)
         inputs_embeds = audio_merge(inputs_embeds, ids, a_soft)
 

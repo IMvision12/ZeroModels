@@ -69,7 +69,9 @@ class SAMImageProcessor(BaseImageProcessor):
 
         image = keras.ops.convert_to_tensor(image, dtype="float32")
         image = keras.ops.expand_dims(image, axis=0)
-        image = keras.ops.image.resize(image, (new_h, new_w), interpolation="bilinear")
+        image = keras.ops.image.resize(
+            image, (new_h, new_w), interpolation="bilinear", data_format="channels_last"
+        )
 
         image = image / 255.0
 
@@ -232,7 +234,10 @@ def sam_post_process_masks(
     )
 
     masks_upsampled = keras.ops.image.resize(
-        masks_4d, (target_length, target_length), interpolation="bilinear"
+        masks_4d,
+        (target_length, target_length),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
 
     new_h, new_w = reshaped_size
@@ -240,7 +245,10 @@ def sam_post_process_masks(
 
     orig_h, orig_w = original_size
     masks_final = keras.ops.image.resize(
-        masks_cropped, (orig_h, orig_w), interpolation="bilinear"
+        masks_cropped,
+        (orig_h, orig_w),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
 
     masks_final = keras.ops.reshape(
@@ -829,7 +837,9 @@ def preprocess_image_for_sam(
     new_h, new_w = get_preprocess_shape(orig_h, orig_w, target_length)
 
     tensor = keras.ops.expand_dims(image, axis=0)
-    resized = keras.ops.image.resize(tensor, (new_h, new_w), interpolation="bilinear")
+    resized = keras.ops.image.resize(
+        tensor, (new_h, new_w), interpolation="bilinear", data_format="channels_last"
+    )
     resized = resized / 255.0
 
     mean = keras.ops.reshape(

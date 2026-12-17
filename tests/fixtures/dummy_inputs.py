@@ -369,6 +369,66 @@ def granite_speech_input(
     }
 
 
+def gemma4_multimodal_input(
+    batch_size=2,
+    patch_size=4,
+    frames=48,
+    mel_bins=128,
+    image_token_id=120,
+    audio_token_id=121,
+):
+    """One image and one clip per row for Gemma 4, alternating between padded inputs and
+    ones that fill their room. The padded ones come first, so a padding soft token that is
+    not skipped shifts the next row's."""
+    rng = np.random.RandomState(0)
+    rows, side, pooling = [], 6, 3
+    pixels = np.zeros((batch_size, side * side, 3 * patch_size**2), dtype="float32")
+    positions = np.full((batch_size, side * side, 2), -1, dtype="int32")
+    audio_mask = np.zeros((batch_size, frames), dtype=bool)
+    for i in range(batch_size):
+        height, clip = (side // 2, frames // 2) if i % 2 == 0 else (side, frames)
+        n = height * side
+        pixels[i, :n] = rng.rand(n, pixels.shape[-1])
+        grid = np.meshgrid(np.arange(side), np.arange(height))
+        positions[i, :n] = np.stack(grid, axis=-1).reshape(-1, 2)
+        audio_mask[i, :clip] = True
+        images, clips = [image_token_id] * (n // pooling**2), [audio_token_id]
+        rows.append([5, 8, *images, 7, *clips * (clip // 4), 9, 11])
+    ids = np.zeros((batch_size, max(map(len, rows))), dtype="int32")
+    mask = np.zeros_like(ids)
+    for i, row in enumerate(rows):
+        ids[i, : len(row)], mask[i, : len(row)] = row, 1
+    features = rng.standard_normal((batch_size, frames, mel_bins)).astype("float32")
+    return {
+        "input_ids": ops.convert_to_tensor(ids),
+        "attention_mask": ops.convert_to_tensor(mask),
+        "pixel_values": ops.convert_to_tensor(pixels),
+        "pixel_position_ids": ops.convert_to_tensor(positions),
+        "input_features": ops.convert_to_tensor(features),
+        "input_features_mask": ops.convert_to_tensor(audio_mask),
+    }
+
+
+def gemma3n_audio_input(
+    batch_size=2, frames=64, mel_bins=128, soft_tokens=6, audio_token_id=113
+):
+    """One clip per row for Gemma 3n, alternating between half-length, padded clips and
+    full ones. Every clip takes ``soft_tokens`` slots, between its begin (112) and end
+    (114) tokens."""
+    rng = np.random.RandomState(0)
+    row = [5, 8, 112, *[audio_token_id] * soft_tokens, 114, 9, 11]
+    ids = np.tile(np.array(row, dtype="int32"), (batch_size, 1))
+    mask = np.ones((batch_size, frames), dtype=bool)
+    mask[::2, frames // 2 :] = False
+    features = rng.standard_normal((batch_size, frames, mel_bins)).astype("float32")
+    return {
+        "input_ids": ops.convert_to_tensor(ids),
+        "attention_mask": ops.ones(ids.shape, dtype="int32"),
+        "input_features": ops.convert_to_tensor(features),
+        "input_features_mask": ops.convert_to_tensor(mask),
+    }
+
+
 def granite_speech5_input(batch_size=2, frames=16, feat_dim=32):
     """Stacked log-mel features + padding mask for the Granite Speech 5.0 CTC
     conformer encoder (``feat_dim == num_mel_bins * 4``)."""

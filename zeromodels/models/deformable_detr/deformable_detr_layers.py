@@ -325,10 +325,11 @@ class DeformableDetrEncoderLayer(_FeedForwardMixin, layers.Layer):
 
     def build(self, input_shape=None):
         self.self_attn.build()
-        self.self_attn_layer_norm.build((None, self.d_model))
+        # 3D, as called: keras >= 3.16 fixes a norm's axis from the build rank.
+        self.self_attn_layer_norm.build((None, None, self.d_model))
         self.fc1.build((None, self.d_model))
         self.fc2.build((None, self.ffn_dim))
-        self.final_layer_norm.build((None, self.d_model))
+        self.final_layer_norm.build((None, None, self.d_model))
         self.built = True
 
     def call(
@@ -414,7 +415,7 @@ class DeformableDetrDecoderLayer(_FeedForwardMixin, layers.Layer):
             self.encoder_attn_layer_norm,
             self.final_layer_norm,
         ):
-            norm.build((None, self.d_model))
+            norm.build((None, None, self.d_model))
         self.fc1.build((None, self.d_model))
         self.fc2.build((None, self.ffn_dim))
         self.built = True

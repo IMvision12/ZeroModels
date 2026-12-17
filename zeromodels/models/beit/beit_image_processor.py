@@ -147,6 +147,7 @@ class BeitImageProcessor(BaseImageProcessor):
                         size=target,
                         interpolation=self.resample,
                         antialias=self.antialias,
+                        data_format="channels_last",
                     )
             if self.do_rescale:
                 image = image * self.rescale_factor
@@ -247,6 +248,7 @@ def beit_post_process_semantic_segmentation(
                 single,
                 (int(target_sizes[i][0]), int(target_sizes[i][1])),
                 interpolation="bilinear",
+                data_format="channels_last",
             )
         results.append(ops.convert_to_numpy(ops.argmax(single[0], axis=-1)))
     return results

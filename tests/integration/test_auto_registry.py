@@ -166,6 +166,7 @@ def test_no_transformers_name_collision():
         ("AutoZModel", "deberta_v2", "DebertaV2Model"),
         ("AutoZModel", "deberta_v3", "DebertaV3Model"),
         ("AutoZModel", "sentence_transformer", "ZMSentenceTransformer"),
+        ("AutoZModel", "embedding_gemma2", "ZMSentenceTransformer"),
     ],
 )
 def test_key_resolutions(auto_name, model_type, expected_cls):

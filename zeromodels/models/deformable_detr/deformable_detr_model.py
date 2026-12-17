@@ -185,9 +185,10 @@ class DeformableDetrCore(layers.Layer):
         )
         if self.two_stage:
             self.enc_output.build((None, d))
-            self.enc_output_norm.build((None, d))
+            # 3D, as called: keras >= 3.16 fixes a norm's axis from the build rank.
+            self.enc_output_norm.build((None, None, d))
             self.pos_trans.build((None, 2 * d))
-            self.pos_trans_norm.build((None, 2 * d))
+            self.pos_trans_norm.build((None, None, 2 * d))
         else:
             self.query_position_embeddings = self.add_weight(
                 name="query_position_embeddings",

@@ -21,7 +21,9 @@ class Mistral3ImageProcessor(BaseImageProcessor):
     are returned alongside.
 
     Returns ``{"pixel_values": (num_images, max_H, max_W, 3) float32,
-    "image_sizes": (num_images, 2) int}``.
+    "image_sizes": (num_images, 2) int}``. ``pixel_values`` is
+    ``(num_images, 3, max_H, max_W)`` when ``keras.config.image_data_format()`` is
+    ``"channels_first"``.
 
     Args:
         longest_edge: Maximum image side in pixels. Defaults to ``1540``.
@@ -90,6 +92,8 @@ class Mistral3ImageProcessor(BaseImageProcessor):
         batch = np.zeros((len(arrays), max_h, max_w, 3), dtype=np.float32)
         for i, arr in enumerate(arrays):
             batch[i, : arr.shape[0], : arr.shape[1], :] = arr
+        if keras.config.image_data_format() == "channels_first":
+            batch = np.transpose(batch, (0, 3, 1, 2))
         return {
             "pixel_values": batch,
             "image_sizes": np.asarray(sizes, dtype=np.int32),

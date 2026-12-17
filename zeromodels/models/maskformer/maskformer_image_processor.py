@@ -73,7 +73,9 @@ class MaskFormerImageProcessor(BaseImageProcessor):
 
         image = ops.convert_to_tensor(image, dtype="float32")
         image = ops.expand_dims(image, axis=0)
-        image = ops.image.resize(image, (new_h, new_w), interpolation="bilinear")
+        image = ops.image.resize(
+            image, (new_h, new_w), interpolation="bilinear", data_format="channels_last"
+        )
         image = image / 255.0
 
         padded = ops.zeros((1, self.target_size, self.target_size, 3), dtype="float32")
@@ -152,14 +154,20 @@ def unpad_and_resize_masks(mask_logits, model_size: int, target_h: int, target_w
 
     mask_4d = ops.transpose(mask_logits, (0, 2, 3, 1))
     mask_full = ops.image.resize(
-        mask_4d, (model_size, model_size), interpolation="bilinear"
+        mask_4d,
+        (model_size, model_size),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
     mask_full = ops.transpose(mask_full, (0, 3, 1, 2))
     mask_cropped = mask_full[:, :, :resized_h, :resized_w]
 
     mask_cropped_4d = ops.transpose(mask_cropped, (0, 2, 3, 1))
     mask_final = ops.image.resize(
-        mask_cropped_4d, (target_h, target_w), interpolation="bilinear"
+        mask_cropped_4d,
+        (target_h, target_w),
+        interpolation="bilinear",
+        data_format="channels_last",
     )
     mask_final = ops.transpose(mask_final, (0, 3, 1, 2))
     return mask_final

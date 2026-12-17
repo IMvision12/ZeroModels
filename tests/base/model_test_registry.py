@@ -3101,6 +3101,64 @@ MODEL_TEST_CONFIGS = {
             "token_embeddings": (2, 16, 32),
         },
     },
+    # Gemma 3 text encoder with the two-Dense head.
+    "ZMSentenceTransformer_embeddinggemma_300m": {
+        "module": "zeromodels.sentence_transformers",
+        "model_cls": "ZMSentenceTransformer",
+        "model_type": "llm",
+        "init_kwargs": {
+            "backbone_type": "gemma3_text",
+            "vocab_size": 128,
+            "embed_dim": 32,
+            "num_layers": 3,
+            "num_heads": 2,
+            "num_kv_heads": 1,
+            "head_dim": 16,
+            "mlp_dim": 64,
+            "query_pre_attn_scalar": 16,
+            "sliding_window": 8,
+            "sliding_window_pattern": 3,
+            "projection_hidden_dim": 64,
+            "projection_dim": 24,
+            "projection_use_bias": False,
+            "max_seq_len": 32,
+        },
+        "input_factory": "modernbert_input",
+        "input_factory_kwargs": {"seq_len": 16},
+        "expected_output_shape": {
+            "embeddings": (2, 24),
+            "token_embeddings": (2, 16, 32),
+        },
+    },
+    # Gemma 4 text layers as a bidirectional encoder.
+    "ZMSentenceTransformer_embeddinggemma_2": {
+        "module": "zeromodels.sentence_transformers",
+        "model_cls": "ZMSentenceTransformer",
+        "model_type": "llm",
+        "init_kwargs": {
+            "backbone_type": "embedding_gemma2",
+            "vocab_size": 128,
+            "embed_dim": 32,
+            "num_layers": 3,
+            "num_heads": 2,
+            "num_kv_heads": 2,
+            "num_global_kv_heads": 1,
+            "head_dim": 8,
+            "global_head_dim": 16,
+            "hidden_size_per_layer_input": 16,
+            "embedding_dim": 24,
+            "mlp_dim": 64,
+            "sliding_window": 4,
+            "sliding_window_pattern": 3,
+            "max_seq_len": 32,
+        },
+        "input_factory": "modernbert_input",
+        "input_factory_kwargs": {"seq_len": 16},
+        "expected_output_shape": {
+            "embeddings": (2, 24),
+            "token_embeddings": (2, 16, 24),
+        },
+    },
     # ---- Text encoders (XLM-RoBERTa) ----
     "XLMRobertaModel": {
         "module": "zeromodels.models.xlm_roberta",
@@ -4626,6 +4684,43 @@ MODEL_TEST_CONFIGS["Gemma4ConditionalGenerate"] = {
     "input_factory": _g4["input_factory"],
     "expected_output_shape": {"logits": (2, 6, 128)},
 }
+# The same class with its vision and audio towers, on images and clips of unequal size.
+MODEL_TEST_CONFIGS["Gemma4ConditionalGenerate_vision_audio"] = {
+    "module": _g4["module"],
+    "model_cls": "Gemma4ConditionalGenerate",
+    "model_type": "llm",
+    "init_kwargs": {
+        "text_config": {
+            **_g4["init_kwargs"],
+            "hidden_size_per_layer_input": 8,
+            "vocab_size_per_layer_input": 128,
+        },
+        "vision_config": {
+            "hidden_size": 48,
+            "num_layers": 1,
+            "num_heads": 3,
+            "num_kv_heads": 3,
+            "head_dim": 16,
+            "intermediate_size": 64,
+            "patch_size": 4,
+            "position_embedding_size": 32,
+            "pooling_kernel_size": 3,
+        },
+        "audio_config": {
+            "hidden_size": 32,
+            "num_layers": 1,
+            "num_heads": 4,
+            "conv_channels": (128, 4),
+            "output_proj_dims": 40,
+        },
+        "image_token_id": 120,
+        "audio_token_id": 121,
+        "video_token_id": 122,
+    },
+    "input_factory": "gemma4_multimodal_input",
+    "placeholder_input_ids": True,
+    "expected_output_shape": {"logits": (2, 21, 128)},
+}
 # gemma4_unified mirrors gemma4: the encoder-free towers are keyed by vision_config /
 # audio_config, so a text_config-only build is a plain Gemma 4 text generator.
 MODEL_TEST_CONFIGS["Gemma4UnifiedModel"] = {
@@ -4682,6 +4777,31 @@ MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate"] = {
     "init_kwargs": {"text_config": dict(_g3n_text)},
     "input_factory": "causal_lm_input",
     "expected_output_shape": {"logits": (2, 6, 128)},
+}
+# The same class with its audio tower, on clips of unequal length. The vision tower has one
+# fixed 294M-parameter architecture, too large to build here.
+MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate_audio"] = {
+    "module": "zeromodels.models.gemma3n",
+    "model_cls": "Gemma3nConditionalGenerate",
+    "model_type": "llm",
+    "init_kwargs": {
+        "text_config": {**_g3n_text, "vocab_size_per_layer_input": 112},
+        "audio_config": {
+            "vocab_size": 16,
+            "vocab_offset": 112,
+            "hidden_size": 32,
+            "conf_num_hidden_layers": 2,
+            "conf_num_attention_heads": 4,
+            "conf_attention_chunk_size": 4,
+            "conf_attention_context_left": 5,
+            "sscp_conv_channel_size": (16, 8),
+        },
+        "audio_token_id": 113,
+        "audio_soft_tokens_per_image": 6,
+    },
+    "input_factory": "gemma3n_audio_input",
+    "placeholder_input_ids": True,
+    "expected_output_shape": {"logits": (2, 12, 128)},
 }
 
 
@@ -5040,9 +5160,8 @@ def instantiate_model(config):
     if quantization_config:
         from zeromodels.quantization import get_zm_quantizer
 
-        # Bind the result: the weight-only quantizer clones a functional graph and
-        # returns a new object (the mxfp4 expert swap mutates in place, but this
-        # path must be correct for both).
+        # Bind the result: a quantizer may return a new object (the swaps here run
+        # in place, but this path must be correct for both).
         model = get_zm_quantizer(quantization_config).preprocess_model(model)
     return model
 

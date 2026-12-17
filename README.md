@@ -57,6 +57,8 @@ Documentation sources are also available in [`docs/`](docs/).
 | paraphrase-MiniLM-L3-v2 | [Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks](https://arxiv.org/abs/1908.10084) | `sentence-transformers` |
 | distiluse-base-multilingual-cased-v1 | [Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation](https://arxiv.org/abs/2004.09813) | `sentence-transformers` |
 | distiluse-base-multilingual-cased-v2 | [Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation](https://arxiv.org/abs/2004.09813) | `sentence-transformers` |
+| EmbeddingGemma 300M | [google/embeddinggemma-300m](https://huggingface.co/google/embeddinggemma-300m) | `sentence-transformers` (gated) |
+| EmbeddingGemma 2 (text) | [google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2) | `sentence-transformers` |
 
 <br>
 

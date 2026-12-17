@@ -130,7 +130,10 @@ class SegFormerImageProcessor(BaseImageProcessor):
                 target_size = (self.size["height"], self.size["width"])
                 if image.shape[1:3] != target_size:
                     image = keras.ops.image.resize(
-                        image, size=target_size, interpolation=self.resample
+                        image,
+                        size=target_size,
+                        interpolation=self.resample,
+                        data_format="channels_last",
                     )
             if self.do_rescale:
                 image = image * self.rescale_factor
@@ -238,7 +241,10 @@ def segformer_post_process_semantic_segmentation(
         if channel_axis == 0:
             logits = np.transpose(logits, (0, 2, 3, 1))
         resized = keras.ops.image.resize(
-            logits, (target_size[0], target_size[1]), interpolation="bilinear"
+            logits,
+            (target_size[0], target_size[1]),
+            interpolation="bilinear",
+            data_format="channels_last",
         )
         pred_mask = np.argmax(keras.ops.convert_to_numpy(resized)[0], axis=-1)
     else:

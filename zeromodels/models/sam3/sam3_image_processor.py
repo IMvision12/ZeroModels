@@ -17,8 +17,9 @@ class SAM3ImageProcessor(BaseImageProcessor):
     interpolation (no aspect-ratio preservation, matching the reference
     ``Sam3ImageProcessor``), rescales via a float64 intermediate to match the
     reference precision, and normalizes with mean/std ``0.5``. Returns
-    ``pixel_values`` ``(1, H, W, 3)`` plus the ``original_size`` needed to scale
-    masks / boxes back to the input image.
+    ``pixel_values`` ``(1, H, W, 3)``, or ``(1, 3, H, W)`` when
+    ``keras.config.image_data_format()`` is ``"channels_first"``, plus the
+    ``original_size`` needed to scale masks / boxes back to the input image.
 
     The default config is what ``zeromodels/sam3`` hosts in its
     ``zm_preprocessor.json``; ``image_resolution`` doubles as the model input
@@ -60,8 +61,11 @@ class SAM3ImageProcessor(BaseImageProcessor):
             image_std=self.image_std,
             rescale_factor=self.rescale_factor,
         )
+        pixel_values = ops.convert_to_numpy(pixel_values)
+        if keras.config.image_data_format() == "channels_first":
+            pixel_values = pixel_values.transpose(0, 3, 1, 2)
         return {
-            "pixel_values": ops.convert_to_numpy(pixel_values),
+            "pixel_values": pixel_values,
             "original_size": original_size,
         }
 

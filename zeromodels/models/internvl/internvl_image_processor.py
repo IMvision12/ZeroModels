@@ -51,7 +51,9 @@ class InternVLImageProcessor(BaseImageProcessor):
     rescaled to ``[0, 1]`` and ImageNet-normalized.
 
     Returns ``{"pixel_values": (total_tiles, size, size, 3) float32,
-    "num_patches": [tiles_per_image, ...]}``.
+    "num_patches": [tiles_per_image, ...]}``. ``pixel_values`` is
+    ``(total_tiles, 3, size, size)`` when ``keras.config.image_data_format()`` is
+    ``"channels_first"``.
 
     Args:
         size: Tile side in pixels. Defaults to ``448``.
@@ -136,8 +138,11 @@ class InternVLImageProcessor(BaseImageProcessor):
             tiles = self.tile_image(self.to_pil(image))
             num_patches.append(len(tiles))
             all_tiles.extend(tiles)
+        pixel_values = self.normalize(all_tiles)
+        if keras.config.image_data_format() == "channels_first":
+            pixel_values = np.transpose(pixel_values, (0, 3, 1, 2))
         return {
-            "pixel_values": self.normalize(all_tiles),
+            "pixel_values": pixel_values,
             "num_patches": num_patches,
         }
 

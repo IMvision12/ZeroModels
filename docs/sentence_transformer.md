@@ -1,7 +1,7 @@
 # Sentence Transformers
 
 <div class="kf-note kf-note--weights">
-<b>Weights:</b> Pre-converted Keras weights for all 13 checkpoints are hosted under the
+<b>Weights:</b> Pre-converted Keras weights for all 15 checkpoints are hosted under the
 <a href="https://huggingface.co/zeromodels">zeromodels organization</a>. Load one with
 <code>from_weights("zeromodels/all-MiniLM-L6-v2")</code>; no conversion is needed.
 Original <code>sentence-transformers</code> checkpoints can also be converted on the fly
@@ -10,12 +10,13 @@ with the <code>hf:</code> prefix, e.g.
 The backbone and embedding recipe are read from the checkpoint metadata.
 </div>
 
-ZeroModels loads 13 original dense sentence-embedding checkpoints (listed under
-[Checkpoints](#checkpoints)). It builds a Keras 3 encoder and applies the
-checkpoint's declared pooling, optional Dense projection, and optional L2
-normalization. Parity has been
-verified on the Keras Torch backend; TensorFlow and JAX parity have not yet
-been checked for all 13 checkpoints.
+ZeroModels loads 15 dense sentence-embedding checkpoints (listed under
+[Checkpoints](#checkpoints)): 13 from the Sentence Transformers project, and Google's
+[EmbeddingGemma 300M](#embeddinggemma-300m) and [EmbeddingGemma 2](#embeddinggemma-2).
+It builds a Keras 3 encoder and applies the checkpoint's declared pooling, optional Dense
+projection, and optional L2 normalization. Parity has been verified on the Keras Torch backend; TensorFlow and JAX parity have not yet
+been checked for all checkpoints. Each EmbeddingGemma model card lists the difference
+measured against `transformers` when its weights were converted.
 
 The public API is `zeromodels.sentence_transformers`, separate from the upstream
 `sentence_transformers` reference library, and it is exactly two classes:
@@ -29,11 +30,11 @@ The public API is `zeromodels.sentence_transformers`, separate from the upstream
 | Class | `ZMSentenceTransformer` |
 | Tokenizer | `ZMSentenceTransformerTokenizer` |
 | Selector | `backbone_type` (one architecture, pluggable encoder) |
-| Recipes | `SENTENCE_TRANSFORMER_BACKBONES` maps each `backbone_type` to its encoder builder: the `zeromodels.models` MPNet / BERT / RoBERTa / XLM-R encoders, and DistilBERT / ALBERT builders in `sentence_transformer_backbones.py` |
+| Recipes | `SENTENCE_TRANSFORMER_BACKBONES` maps each `backbone_type` to its encoder builder: the `zeromodels.models` MPNet / BERT / RoBERTa / XLM-R encoders, and DistilBERT / ALBERT / Gemma 3 / EmbeddingGemma 2 builders in `sentence_transformer_backbones.py` |
 | Hub files | `zm_config.json` + `zm_preprocessor.json` + `tokenizer.json` |
 
 Supported `backbone_type` values: `mpnet`, `bert`, `roberta`, `xlm-roberta`,
-`distilbert`, `albert`.
+`distilbert`, `albert`, `gemma3_text`, `embedding_gemma2`.
 
 ## Checkpoints
 
@@ -52,9 +53,109 @@ Supported `backbone_type` values: `mpnet`, `bert`, `roberta`, `xlm-roberta`,
 | [`paraphrase-MiniLM-L3-v2`](https://huggingface.co/zeromodels/paraphrase-MiniLM-L3-v2) | BERT | Mean pooling | 384 |
 | [`distiluse-base-multilingual-cased-v1`](https://huggingface.co/zeromodels/distiluse-base-multilingual-cased-v1) | DistilBERT | Mean pooling → Tanh Dense | 512 |
 | [`distiluse-base-multilingual-cased-v2`](https://huggingface.co/zeromodels/distiluse-base-multilingual-cased-v2) | DistilBERT | Mean pooling → Tanh Dense | 512 |
+| [`embeddinggemma-300m`](https://huggingface.co/zeromodels/embeddinggemma-300m) | Gemma 3 | Mean pooling → two linear Dense → L2 normalization | 768 |
+| [`embeddinggemma-2`](https://huggingface.co/zeromodels/embeddinggemma-2) (text only) | Gemma 4 | Mean pooling → L2 normalization | 768 |
 
 The `paraphrase-multilingual-mpnet-base-v2` name is historical; the checkpoint
 actually uses an XLM-RoBERTa backbone.
+
+### EmbeddingGemma 300M
+
+Google's [`embeddinggemma-300m`](https://huggingface.co/google/embeddinggemma-300m) runs
+Gemma 3 layers as a bidirectional encoder (`backbone_type="gemma3_text"`), then mean
+pooling → two linear Dense layers (768 → 3072 → 768) → L2 normalization. Inputs are limited to 2048 tokens.
+
+The weights are under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms).
+
+```python
+from zeromodels.sentence_transformers import (
+    ZMSentenceTransformer,
+    ZMSentenceTransformerTokenizer,
+)
+
+repo = "zeromodels/embeddinggemma-300m"
+model = ZMSentenceTransformer.from_weights(repo)
+tokenizer = ZMSentenceTransformerTokenizer.from_weights(repo)
+
+query = model.encode(
+    ["task: search result | query: Which planet is known as the Red Planet?"],
+    tokenizer=tokenizer,
+)
+documents = model.encode(
+    [
+        "title: none | text: Mars is often called the Red Planet.",
+        "title: none | text: Venus is similar to Earth in size.",
+    ],
+    tokenizer=tokenizer,
+)
+print(model.similarity(query, documents))
+```
+
+- **Prefixes**: the checkpoint expects one on every text, and `encode()` does not add it.
+  Queries take `task: <task> | query: `, documents `title: <title or none> | text: `.
+- **Shorter embeddings**: keep the first 512, 256 or 128 dimensions and L2-normalize again.
+- **Precision**: loads in float32. Pass `load_dtype="bfloat16"` to halve the memory, but not
+  float16: activations overflow it.
+- **Original repo**: `hf:google/embeddinggemma-300m` also loads, converted on the fly. It is
+  gated: accept the license on its page and set `HF_TOKEN` first.
+
+### EmbeddingGemma 2
+
+Google's [`embeddinggemma-2`](https://huggingface.co/google/embeddinggemma-2) (Apache 2.0)
+loads the same way. ZeroModels supports its **text** embeddings only: the hosted weights are
+the text encoder, so images, video and audio are not available.
+
+```python
+from zeromodels.sentence_transformers import (
+    ZMSentenceTransformer,
+    ZMSentenceTransformerTokenizer,
+)
+
+repo = "zeromodels/embeddinggemma-2"
+model = ZMSentenceTransformer.from_weights(repo)
+tokenizer = ZMSentenceTransformerTokenizer.from_weights(repo)
+
+query = model.encode(
+    ["task: search result | query: Which planet is known as the Red Planet?"],
+    tokenizer=tokenizer,
+)
+documents = model.encode(
+    [
+        "title: none | text: Mars is often called the Red Planet.",
+        "title: none | text: Venus is similar to Earth in size.",
+    ],
+    tokenizer=tokenizer,
+)
+print(model.similarity(query, documents))
+```
+
+It runs Gemma 4 text layers as a bidirectional encoder
+(`backbone_type="embedding_gemma2"`), projects every token to 768 dimensions, then applies
+mean pooling → L2 normalization.
+
+- **Prefixes**: the same scheme as the 300M, and again `encode()` does not add them.
+  For the first four tasks, prefix queries as below and documents with
+  `title: <title or none> | text: `. For the last three, use the same prefix on every text.
+
+  | Task | Prefix |
+  |---|---|
+  | Web / document search | `task: search result \| query: ` |
+  | Question answering | `task: question answering \| query: ` |
+  | Fact checking | `task: fact checking \| query: ` |
+  | Code search | `task: code retrieval \| query: ` |
+  | Classification | `task: classification \| query: ` |
+  | Clustering | `task: clustering \| query: ` |
+  | Sentence similarity | `task: sentence similarity \| query: ` |
+
+- **Length**: inputs are limited to 8,192 tokens, the length Google supports.
+- **Shorter embeddings**: keep the first 512, 256 or 128 dimensions and L2-normalize again.
+- **Precision**: loads in bfloat16, the precision of the original weights. Pass
+  `load_dtype="float32"` on hardware without native bfloat16, including most CPUs. Do not use
+  float16: activations overflow it, which gives NaN or silently worse embeddings.
+- **Lower memory**: pass `quantization="int8"` to `from_weights`; see
+  [quantization.md](quantization.md).
+- **Original repo**: `hf:google/embeddinggemma-2` also loads, converted on the fly. Its
+  metadata declares no length limit, so pass `max_seq_len=8192` to the tokenizer yourself.
 
 ## Usage
 
@@ -98,8 +199,13 @@ tokenizer = AutoZMTokenizer.from_weights(repo)  # ZMSentenceTransformerTokenizer
 ```
 
 Detection uses `model_type: "sentence_transformer"` in `zm_config.json`, so this
-works for all 13 hosted checkpoints and compatible fine-tunes. The model's full
+works for all 15 hosted checkpoints and compatible fine-tunes. The model's full
 embedding recipe and the tokenizer's checkpoint-specific settings are preserved.
+`AutoZMTextEmbed` resolves the same repositories to the same class.
+
+`hf:google/embeddinggemma-2` loads through these Auto classes too. Other upstream `hf:`
+repos need the concrete classes: their root `model_type` describes the backbone, not the
+sentence-embedding task.
 
 ## Tokenizer preprocessing metadata
 
@@ -165,10 +271,13 @@ tokenizer = ZMSentenceTransformerTokenizer.from_weights(
 An explicit commit SHA can be supplied as `revision=` to pin the upstream
 snapshot.
 
-`AutoZMTextEmbed` resolves ZeroModels `sentence_transformer` configs to
-`ZMSentenceTransformer` as well. For upstream `hf:` repos, load the
-concrete class as shown above: their root `model_type` describes the backbone,
-not the sentence-embedding task.
+Module metadata is read in both formats: the original one, and the one written since
+sentence-transformers 5.4 (new module paths in `modules.json`, a single `pooling_mode` in
+the pooling config).
+
+The tokenizer's sequence limit is `max_seq_length` from `sentence_bert_config.json` when
+declared, then the tokenizer's own `model_max_length`, then 384. The EmbeddingGemma
+backbones fall back to the model's `max_position_embeddings` instead of 384.
 
 Unsupported upstream module types, combinations, or pooling modes raise a
 `ValueError` rather than silently changing the embedding recipe. Cross-encoders,

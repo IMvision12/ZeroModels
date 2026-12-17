@@ -11,7 +11,9 @@ class Gemma3ImageProcessor(BaseImageProcessor):
 
     Pan-and-scan cropping (off by default in the released processors) is not
     implemented. Returns
-    ``{"pixel_values": (num_images, size, size, 3) float32}``.
+    ``{"pixel_values": (num_images, size, size, 3) float32}``, or
+    ``(num_images, 3, size, size)`` when ``keras.config.image_data_format()`` is
+    ``"channels_first"``.
 
     Args:
         size: Square side in pixels. Defaults to ``896``.
@@ -61,7 +63,10 @@ class Gemma3ImageProcessor(BaseImageProcessor):
                 self.image_std, dtype=np.float32
             )
             out.append(arr)
-        return {"pixel_values": np.stack(out, axis=0)}
+        pixel_values = np.stack(out, axis=0)
+        if keras.config.image_data_format() == "channels_first":
+            pixel_values = np.transpose(pixel_values, (0, 3, 1, 2))
+        return {"pixel_values": pixel_values}
 
     def get_config(self):
         config = super().get_config()

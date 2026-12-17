@@ -54,7 +54,9 @@ class OneFormerImageProcessor(BaseImageProcessor):
 
         image = keras.ops.convert_to_tensor(image, dtype="float32")
         image = keras.ops.expand_dims(image, axis=0)
-        image = keras.ops.image.resize(image, (new_h, new_w), interpolation="bilinear")
+        image = keras.ops.image.resize(
+            image, (new_h, new_w), interpolation="bilinear", data_format="channels_last"
+        )
         image = image / 255.0
 
         padded = keras.ops.zeros(

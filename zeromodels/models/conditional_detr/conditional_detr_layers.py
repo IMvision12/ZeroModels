@@ -189,7 +189,8 @@ class ConditionalDetrDecoderLayer(layers.Layer):
             self.final_layer_norm,
         ):
             if layer is not None:
-                layer.build((None, d))
+                # 3D, as called: keras >= 3.16 fixes a norm's axis from the build rank.
+                layer.build((None, None, d))
         self.fc2.build((None, self.dim_feedforward))
         self.built = True
 
@@ -345,7 +346,7 @@ class ConditionalDetrDecoder(layers.Layer):
             layer.build()
         self.query_scale.build()
         self.ref_point_head.build()
-        self.layernorm.build((None, self.hidden_dim))
+        self.layernorm.build((None, None, self.hidden_dim))
         self.built = True
 
     def call(self, query_position, memory, memory_position, training=None):

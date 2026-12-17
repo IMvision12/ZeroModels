@@ -108,6 +108,10 @@ def _assign_deterministic_weights(model):
         # would produce NaN, so keep any variance buffer comfortably positive.
         if "variance" in w.path.lower():
             value = np.abs(value) + 0.5
+        # A clip whose lower bound is above its upper one resolves differently on each
+        # backend, so keep learned clip bounds ordered.
+        elif w.path.endswith(("_min", "_max")):
+            value = (np.abs(value) + 0.5) * (-1 if w.path.endswith("_min") else 1)
         w.assign(value.astype("float32"))
 
 
@@ -138,7 +142,7 @@ def _parity_input(config, model):
     safe_vocab = max(2, min(_vocab_size(config) - 1, 50))
     # VLM input_ids carry image-placeholder tokens whose count must match the pixels, so
     # only vary ids for plain text models.
-    vary_ids = not config.get("multimodal_vlm")
+    vary_ids = not (config.get("multimodal_vlm") or config.get("placeholder_input_ids"))
 
     def convert(key, v):
         arr = np.asarray(ops.convert_to_numpy(v))

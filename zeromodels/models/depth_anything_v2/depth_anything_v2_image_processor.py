@@ -154,6 +154,7 @@ def depth_anything_v2_post_process_depth(
         (orig_h, orig_w),
         interpolation="bilinear",
         antialias=False,
+        data_format="channels_last",
     )
     pd = keras.ops.squeeze(pd, axis=-1)
     return pd

@@ -45,6 +45,40 @@ class CausalMask(layers.Layer):
 
 
 @keras.saving.register_keras_serializable(package="zeromodels")
+class BidirectionalMask(layers.Layer):
+    """Additive bidirectional (+ padding, + optional window) attention mask.
+
+    The encoder counterpart of :class:`CausalMask`: every query attends to every
+    non-padding key, or, with ``window`` set, only to keys at most ``window``
+    positions away on either side (``abs(q - k) <= window``). Without a window the
+    mask is the same for every query, so it comes back as ``(batch, 1, 1, seq)``.
+    """
+
+    def __init__(self, window=None, **kwargs):
+        super().__init__(**kwargs)
+        self.window = window
+
+    def call(self, attention_mask):
+        am = ops.cast(attention_mask, "float32")
+        mask = (1.0 - am)[:, None, None, :] * MASK_NEG
+        if self.window is None:
+            return mask
+        idx = ops.arange(ops.shape(attention_mask)[1])
+        near = ops.abs(idx[None, :] - idx[:, None]) <= self.window
+        return mask + ops.cast(ops.where(near, 0.0, MASK_NEG), "float32")[None, None]
+
+    def compute_output_spec(self, attention_mask):
+        batch, seq = attention_mask.shape
+        queries = 1 if self.window is None else seq
+        return keras.KerasTensor((batch, 1, queries, seq), dtype="float32")
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({"window": self.window})
+        return config
+
+
+@keras.saving.register_keras_serializable(package="zeromodels")
 class TiedHead(layers.Layer):
     """Weightless language-model head that projects with a tied token embedding.
 

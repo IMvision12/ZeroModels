@@ -15,9 +15,9 @@ model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4")
 # a named scheme picks the block size
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4-g128")
 
-# or quantize a model you already have, in place
-quantize_model(model, "int4")
-quantize_model(model, "int4", group_size=64)
+# or quantize a model you already have (returns a new model; see `in_place=True`)
+quantized = quantize_model(model, "int4")
+quantized = quantize_model(model, "int4", group_size=64)
 ```
 
 Three named schemes cover the common cases: `"int4"` (block size 32), `"int4-g64"`, and
@@ -64,7 +64,7 @@ from zeromodels.quantization import Int4Config, quantize_model
 cfg = Int4Config(group_size=128)
 
 model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
-quantize_model(model, cfg)
+model = quantize_model(model, cfg)
 ```
 
 ### Choosing group_size

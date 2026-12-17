@@ -10,6 +10,15 @@ from safetensors import safe_open
 from zeromodels.conversion.exceptions import WeightMappingError
 from zeromodels.conversion.weight_transfer_util import transfer_weights
 from zeromodels.models.bert.convert_bert_hf_to_keras import transfer_bert_weights
+from zeromodels.models.gemma3.convert_gemma3_hf_to_keras import (
+    TEXT_MAPPING as GEMMA3_TEXT_MAPPING,
+)
+from zeromodels.models.gemma3.convert_gemma3_hf_to_keras import (
+    normalize_keys as normalize_gemma3_keys,
+)
+from zeromodels.models.gemma4.convert_gemma4_hf_to_keras import (
+    TEXT_MAP as GEMMA4_TEXT_MAP,
+)
 from zeromodels.models.mpnet.convert_mpnet_hf_to_keras import (
     normalize_hf_key,
     transfer_mpnet_weights,
@@ -68,6 +77,11 @@ def transfer_sentence_transformer_weights(
     Pooling and L2-normalize have no parameters. Unused HF pooler / MLM head
     tensors are skipped via the MPNet optional-weight rules.
     """
+    kind = keras_model.backbone_type
+    if kind in LAZY_BACKBONE_TRANSFERS:
+        LAZY_BACKBONE_TRANSFERS[kind](keras_model, hf_state_dict)
+        transfer_projection(keras_model, hf_state_dict)
+        return
     hf = {}
     for key, value in hf_state_dict.items():
         for prefix in ("0.auto_model.", "auto_model.", "0.transformer."):
@@ -75,7 +89,6 @@ def transfer_sentence_transformer_weights(
                 key = key[len(prefix) :]
                 break
         hf[normalize_hf_key(key)] = value
-    kind = keras_model.backbone_type
     if kind not in BACKBONE_TRANSFERS:
         raise ValueError(f"Unsupported sentence embedding backbone: {kind}")
     BACKBONE_TRANSFERS[kind](keras_model, hf)
@@ -113,7 +126,61 @@ def transfer_local_backbone(keras_model, hf):
             transfer_weights(weight.path, weight, source)
 
 
-# backbone_type -> encoder weight transfer (mirrors SENTENCE_TRANSFORMER_BACKBONES)
+def transfer_gemma3_text(keras_model, hf):
+    """Copy a Gemma 3 text encoder (EmbeddingGemma)."""
+    state = normalize_gemma3_keys(hf)
+    for weight in keras_model.weights:
+        if weight.path.startswith(("projection/", "projection_hidden/")):
+            continue
+        name = weight.path.replace("/", ".")
+        for old, new in GEMMA3_TEXT_MAPPING.items():
+            name = name.replace(old, new)
+        if name not in state:
+            raise WeightMappingError(weight.path, name)
+        transfer_weights(weight.path, weight, state[name])
+
+
+# Applied before Gemma 4's own mapping: EmbeddingGemma 2 keeps the Per-Layer Embedding
+# pieces in modules of their own (``ple`` and each layer's ``ple_block``).
+EMBEDDING_GEMMA2_MAP = {
+    "per_layer_model_projection.": "ple.per_layer_model_projection.",
+    "per_layer_projection_norm.": "ple.per_layer_projection_norm.",
+    ".per_layer_input_gate.": ".ple_block.per_layer_input_gate.",
+    ".per_layer_projection.": ".ple_block.per_layer_projection.",
+    ".post_per_layer_input_norm.": ".ple_block.post_per_layer_input_norm.",
+    "encoder_layer_": "layers.",
+    **GEMMA4_TEXT_MAP,
+}
+
+
+def transfer_embedding_gemma2(keras_model, hf_state_dict):
+    """Copy the text encoder out of an EmbeddingGemma 2 checkpoint."""
+    names = {key.removeprefix("model."): key for key in hf_state_dict.keys()}
+    if any(name.startswith("language_model.") for name in names):
+        # The full checkpoint; one of the bare text encoder has no such prefix.
+        names = {
+            name.removeprefix("language_model."): key
+            for name, key in names.items()
+            if name.startswith("language_model.")
+        }
+    for weight in keras_model.weights:
+        if weight.path.startswith(("projection/", "projection_hidden/")):
+            continue
+        name = weight.path.replace("/", ".")
+        for old, new in EMBEDDING_GEMMA2_MAP.items():
+            name = name.replace(old, new)
+        if name not in names:
+            raise WeightMappingError(weight.path, name)
+        tensor = np.asarray(hf_state_dict[names[name]])
+        if weight.path == "embedding_projection/kernel":
+            weight.assign(tensor.T)
+        elif len(weight.shape) == 0:
+            weight.assign(tensor)
+        else:
+            transfer_weights(weight.path, weight, tensor)
+
+
+# backbone_type -> encoder weight transfer (with LAZY_BACKBONE_TRANSFERS, mirrors SENTENCE_TRANSFORMER_BACKBONES)
 BACKBONE_TRANSFERS = {
     "mpnet": transfer_mpnet_weights,
     "bert": transfer_bert_weights,
@@ -121,34 +188,46 @@ BACKBONE_TRANSFERS = {
     "xlm-roberta": transfer_xlm_roberta_weights,
     "distilbert": transfer_local_backbone,
     "albert": transfer_local_backbone,
+    "gemma3_text": transfer_gemma3_text,
+}
+
+# These read single tensors from the checkpoint: most of an EmbeddingGemma 2 file is
+# vision and audio weights that a text model has no use for.
+LAZY_BACKBONE_TRANSFERS = {
+    "embedding_gemma2": transfer_embedding_gemma2,
+    "embedding_gemma2_text": transfer_embedding_gemma2,
 }
 
 
 def transfer_projection(keras_model, hf_state_dict):
-    """Copy the optional Dense projection (a separate ST module) when present."""
-    needs_proj = any(w.path.startswith("projection/") for w in keras_model.weights)
-    if not needs_proj:
+    """Copy the optional Dense projections (separate ST modules) when present."""
+    names = [
+        name
+        for name in ("projection_hidden", "projection")
+        if any(w.path.startswith(f"{name}/") for w in keras_model.weights)
+    ]
+    if not names:
         return
 
-    dense_state = getattr(keras_model, "_st_dense_state", hf_state_dict)
-    proj_kernel = proj_bias = None
-    for key, value in dense_state.items():
-        if "auto_model" in key or ".layer." in key or key.startswith("embeddings."):
-            continue
-        if key.endswith("linear.weight"):
-            proj_kernel = np.asarray(value)
-        elif key.endswith("linear.bias"):
-            proj_bias = np.asarray(value)
-    for weight in keras_model.weights:
-        path = weight.path
-        if path == "projection/kernel":
-            if proj_kernel is None:
-                raise WeightMappingError(path, "*.linear.weight")
-            transfer_weights(path, weight, proj_kernel)
-        elif path == "projection/bias":
-            if proj_bias is None:
-                raise WeightMappingError(path, "*.linear.bias")
-            transfer_weights(path, weight, proj_bias)
+    dense_states = getattr(keras_model, "_st_dense_states", [hf_state_dict])
+    if len(dense_states) != len(names):
+        raise ValueError(
+            f"Expected {len(names)} Dense module checkpoint(s), got {len(dense_states)}"
+        )
+    for name, dense_state in zip(names, dense_states):
+        tensors = {}
+        for key, value in dense_state.items():
+            if "auto_model" in key or ".layer." in key or key.startswith("embeddings."):
+                continue
+            if key.endswith(("linear.weight", "linear.bias")):
+                tensors[key.rsplit(".", 1)[-1]] = np.asarray(value)
+        for weight in keras_model.weights:
+            if not weight.path.startswith(f"{name}/"):
+                continue
+            suffix = WEIGHT_SUFFIX_MAPPING.get(weight.name, weight.name)
+            if suffix not in tensors:
+                raise WeightMappingError(weight.path, f"*.linear.{suffix}")
+            transfer_weights(weight.path, weight, tensors[suffix])
 
 
 def load_dense_state_dict(hf_id, rel_path, *, token=None, revision=None):

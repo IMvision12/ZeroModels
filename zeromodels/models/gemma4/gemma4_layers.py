@@ -1177,9 +1177,16 @@ class Gemma4AudioSubSampleConvLayer(layers.Layer):
         super().__init__(**kwargs)
         self.out_channels = out_channels
         self.norm_eps = norm_eps
-        self.pad = layers.ZeroPadding2D(padding=1)
+        # (time, mel, channels) whatever the global image data format is.
+        self.pad = layers.ZeroPadding2D(padding=1, data_format="channels_last")
         self.conv = layers.Conv2D(
-            out_channels, 3, strides=2, padding="valid", use_bias=False, name="conv"
+            out_channels,
+            3,
+            strides=2,
+            padding="valid",
+            use_bias=False,
+            data_format="channels_last",
+            name="conv",
         )
         self.norm = layers.LayerNormalization(
             epsilon=norm_eps, center=False, scale=True, name="norm"
@@ -1320,7 +1327,11 @@ class Gemma4AudioLightConv1d(layers.Layer):
         h = glu(h, axis=-1)
         h = ops.pad(h, [[0, 0], [self.left_pad, 0], [0, 0]])
         h = ops.depthwise_conv(
-            h, ops.cast(self.depthwise_kernel, h.dtype), strides=1, padding="valid"
+            h,
+            ops.cast(self.depthwise_kernel, h.dtype),
+            strides=1,
+            padding="valid",
+            data_format="channels_last",
         )
         h = self.conv_norm(h)
         h = keras.activations.silu(h)
