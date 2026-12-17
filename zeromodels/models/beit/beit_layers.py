@@ -2,6 +2,8 @@ import keras
 import numpy as np
 from keras import layers, ops
 
+from zeromodels.base.base_position import resample_grid, square_side, stored_array
+
 
 def beit_relative_position_index(window_size):
     window_h, window_w = window_size
@@ -141,6 +143,18 @@ class BeitAttention(layers.Layer):
             name="relative_position_bias_table",
         )
         self.built = True
+
+    def load_own_variables(self, store):
+        if store["0"].shape[0] == self.num_rel_distance:
+            super().load_own_variables(store)
+            return
+        # The last 3 rows (cls-to-token, token-to-cls, cls-to-cls) have no position.
+        stored = stored_array(store, "0")
+        side = square_side(len(stored) - 3, self.name)
+        size = tuple(2 * window - 1 for window in self.window_size)
+        resized = resample_grid(stored[:-3].reshape(side, side, -1), size)
+        table = np.concatenate([resized.reshape(size[0] * size[1], -1), stored[-3:]])
+        self.relative_position_bias_table.assign(table)
 
     def call(self, x):
         batch_size = ops.shape(x)[0]

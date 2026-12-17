@@ -1,6 +1,8 @@
 import keras
 from keras import layers, ops
 
+from zeromodels.base.base_position import GridPositionEmbedding
+
 MASK_NEG = -1e9
 
 
@@ -130,7 +132,7 @@ class Glm4vVisionEmbeddings(layers.Layer):
         self.num_positions = num_positions
         self.spatial_merge_size = spatial_merge_size
         self.orig_size = int(round(num_positions**0.5))
-        self.position_embedding = layers.Embedding(
+        self.position_embedding = GridPositionEmbedding(
             num_positions, embed_dim, name="position_embedding"
         )
 

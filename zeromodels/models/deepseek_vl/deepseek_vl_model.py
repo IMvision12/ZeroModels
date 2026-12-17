@@ -10,6 +10,7 @@ from zeromodels.base import (
     merge_media,
 )
 from zeromodels.base.base_mixin import inference_scope
+from zeromodels.base.base_position import GridPositionEmbedding
 
 from .deepseek_vl_config import DeepseekVLConfig
 from .deepseek_vl_layers import (
@@ -77,7 +78,7 @@ class DeepseekVLVisionModel(layers.Layer):
             data_format=self.data_format,
             name="patch_embed",
         )
-        self.position_embedding = layers.Embedding(
+        self.position_embedding = GridPositionEmbedding(
             self.num_positions, embed_dim, name="position_embedding"
         )
         self.blocks = [

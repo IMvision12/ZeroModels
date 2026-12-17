@@ -36,10 +36,6 @@ SKIP_DATA_FORMAT = {
     "GraniteSpeechPlusConditionalGenerate",
     "GraniteSpeech5Model",
     "GraniteSpeech5CTC",
-    # DPT reassemble reshapes tokens to a channels-last grid -> channels_last only.
-    "Tipsv2DptDensePredict",
-    "Tipsv2DptDepthEstimation",
-    "Tipsv2DptSemanticSegment",
     # Qwen-Image's Wan-derived VAE is built channels_last (NTHWC Conv3D).
     "ZMDiffusion_qwen_image",
     # Qwen-Image-2.1 residual VAE is channels_last (spatial Conv2d, RGBA).

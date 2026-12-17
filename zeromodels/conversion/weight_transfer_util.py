@@ -586,14 +586,45 @@ def compare_keras_torch_names(
     return True
 
 
+def _owning_layers(model):
+    """Map ``id(variable)`` to the layer that holds it directly."""
+    return {
+        id(v): layer
+        for layer in model._flatten_layers()
+        for v in layer._trainable_variables + layer._non_trainable_variables
+    }
+
+
+def _copy_resized(src_layer, dst_layer):
+    """Copy a layer's weights through its own load-time resizing, if it has any."""
+    loader = type(dst_layer).load_own_variables
+    if type(src_layer) is not type(dst_layer) or not loader.__module__.startswith(
+        "zeromodels."
+    ):
+        return False
+    store = {}
+    src_layer.save_own_variables(store)
+    for key, value in store.items():
+        if "bfloat16" in str(getattr(value, "dtype", "")):
+            value = keras.ops.cast(value, "float32")
+        store[key] = np.asarray(keras.ops.convert_to_numpy(value))
+    try:
+        dst_layer.load_own_variables(store)
+    except ValueError:
+        return False
+    return True
+
+
 def copy_weights_by_path_suffix(src, dst):
     """Copy matching weights from ``src`` into ``dst`` by stable path suffix.
 
     Drops auto-counter wrappers like ``clip_attention_X/`` so weights can be
     shared across classes built with different layer-instantiation orders
     (where Keras' auto-counter would otherwise misalign). Only weights with
-    matching last-two path segments *and* identical shape are assigned;
-    everything else is left untouched.
+    matching last-two path segments *and* identical shape are assigned.
+    Weights whose shape depends on the image size (position embeddings and the
+    like) are resized by their layer when ``dst`` is built for another size, as
+    they are when loaded from a file; everything else is left untouched.
 
     Used to warm-start a task-specific subclass (e.g.
     ``CLIPImageClassify``) from a base model checkpoint
@@ -615,11 +646,24 @@ def copy_weights_by_path_suffix(src, dst):
         return w.path if src_counts[suffix(w)] > 1 else suffix(w)
 
     src_map = {key(w): w for w in src.weights}
-    skipped = []
+    skipped, mismatched = [], []
     for dst_w in dst.weights:
         src_w = src_map.get(key(dst_w))
-        if src_w is not None and tuple(src_w.shape) == tuple(dst_w.shape):
+        if src_w is None:
+            skipped.append(dst_w.path)
+        elif tuple(src_w.shape) == tuple(dst_w.shape):
             dst_w.assign(src_w)
         else:
-            skipped.append(dst_w.path)
+            mismatched.append((src_w, dst_w))
+
+    if mismatched:
+        src_layers, dst_layers = _owning_layers(src), _owning_layers(dst)
+        copied = {}
+        for src_w, dst_w in mismatched:
+            src_layer = src_layers.get(id(src_w))
+            dst_layer = dst_layers.get(id(dst_w))
+            if id(dst_layer) not in copied:
+                copied[id(dst_layer)] = _copy_resized(src_layer, dst_layer)
+            if not copied[id(dst_layer)]:
+                skipped.append(dst_w.path)
     return skipped

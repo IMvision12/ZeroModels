@@ -122,7 +122,7 @@ matching the TIPSv2 backbone's expected inputs.
 - **do_resize** (`bool`, *optional*, defaults to `True`): resize the image.
 - **mean** (`tuple`, *optional*, defaults to `(0.0, 0.0, 0.0)`): per-channel normalization mean.
 - **std** (`tuple`, *optional*, defaults to `(1.0, 1.0, 1.0)`): per-channel normalization std.
-- **data_format** (`NoneType`, *optional*, defaults to `None`): `"channels_last"`. Defaults to `keras.config.image_data_format()`.
+- **data_format** (`NoneType`, *optional*, defaults to `None`): `"channels_last"` or `"channels_first"`. Defaults to `keras.config.image_data_format()`.
 
 ## Model Variants
 
@@ -189,10 +189,20 @@ seg = seg_model(pixel_values)["segmentation_logits"]
 
 ## Data Format
 
-TIPSv2-DPT is **`channels_last` only** - the reassemble stage reshapes tokens into a
-`channels_last` grid, so `channels_first` is not supported. Leave
-`keras.config.image_data_format()` at its default (`"channels_last"`), which is what
-the image processor and model both expect.
+**The models and the processor support `channels_last` and `channels_first`.** In
+`channels_first`, `segmentation_logits` is `(B, num_labels, H, W)`; `predicted_depth`
+is `(B, H, W)` in both.
+
+The processor takes a `data_format` kwarg per instance, where `None` resolves to
+`keras.config.image_data_format()`. Models have no such argument and read
+`keras.config.image_data_format()` when they are **constructed**. To switch the whole
+pipeline, set the global format before building the model:
+
+```python
+import keras
+
+keras.config.set_image_data_format("channels_first")
+```
 
 ## Loading Upstream Weights
 

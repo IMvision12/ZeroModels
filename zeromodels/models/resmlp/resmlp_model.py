@@ -2,6 +2,7 @@ import keras
 from keras import layers, ops, utils
 
 from zeromodels.base import BaseModel
+from zeromodels.base.base_position import PatchMixingDense
 from zeromodels.conversion import copy_weights_by_path_suffix
 from zeromodels.models.resmlp.resmlp_layers import ResMLPAffine, ResMLPLayerScale
 from zeromodels.utils import standardize_input_shape
@@ -16,7 +17,7 @@ RESMLP_HUB_SIBLINGS = frozenset({"ResMLPModel", "ResMLPImageClassify"})
 def resmlp_block(
     x,
     embed_dim,
-    seq_len,
+    grid,
     mlp_ratio=4,
     layer_scale_init=1e-4,
     drop_rate=0.0,
@@ -27,7 +28,7 @@ def resmlp_block(
     Args:
         x: input tensor.
         embed_dim: int, dimension of the input features.
-        seq_len: int, length of the input sequence for cross-patch mixing.
+        grid: tuple of int, ``(height, width)`` of the patch grid for cross-patch mixing.
         mlp_ratio: float, ratio of the hidden dimension in the MLP to the input
             dimension (default: 4).
         layer_scale_init: float, initial value for layer scale parameters
@@ -42,8 +43,9 @@ def resmlp_block(
 
     x = ResMLPAffine(name=f"blocks_{block_idx}_affine_1")(inputs)
     x_t = layers.Permute((2, 1), name=f"blocks_{block_idx}_permute_1")(x)
-    x_t = layers.Dense(
-        seq_len,
+    x_t = PatchMixingDense(
+        grid[0] * grid[1],
+        grid=grid,
         name=f"blocks_{block_idx}_dense_1",
         kernel_initializer="glorot_uniform",
     )(x_t)
@@ -121,11 +123,11 @@ def resmlp_backbone_feature(
         height = inputs.shape[1]
         width = inputs.shape[2]
 
-    num_patches = (height // patch_size) * (width // patch_size)
+    grid = (height // patch_size, width // patch_size)
 
     if data_format == "channels_first":
         x = layers.Permute((2, 3, 1))(x)
-    x = layers.Reshape((num_patches, embed_dim))(x)
+    x = layers.Reshape((grid[0] * grid[1], embed_dim))(x)
 
     stages = []
     for i in range(depth):
@@ -133,7 +135,7 @@ def resmlp_backbone_feature(
         x = resmlp_block(
             x,
             embed_dim,
-            num_patches,
+            grid,
             mlp_ratio,
             layer_scale_init,
             drop_path,

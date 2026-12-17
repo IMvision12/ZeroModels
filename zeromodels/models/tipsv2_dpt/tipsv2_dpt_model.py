@@ -60,6 +60,8 @@ def backbone_features(
         data_format=data_format,
         name="conv1",
     )(images)
+    if data_format == "channels_first":
+        x = layers.Permute((2, 3, 1))(x)
     x = layers.Reshape((-1, embed_dim))(x)
     x = ViTClassDistToken(use_distillation=False, name="cls_token")(x)
     x = ViTAddPositionEmbs(
@@ -137,6 +139,8 @@ def reassemble(
     x = layers.Dense(hidden, name=f"{task}_reassemble_readout_{i}")(cat)
     x = layers.Activation(gelu_tanh)(x)
     x = layers.Reshape((grid, grid, hidden))(x)
+    if data_format == "channels_first":
+        x = layers.Permute((3, 1, 2))(x)
     x = layers.Conv2D(
         neck_size, 1, data_format=data_format, name=f"{task}_reassemble_proj_{i}"
     )(x)
@@ -253,7 +257,11 @@ def decoder(fused, task, out_channels, activation, fusion_hidden_size, data_form
     )(fused)
     if activation is not None:
         x = layers.Activation(activation)(x)
+    if data_format == "channels_first":
+        x = layers.Permute((2, 3, 1))(x)
     x = layers.Dense(out_channels, name=f"{task}_head_linear")(x)
+    if data_format == "channels_first":
+        x = layers.Permute((3, 1, 2))(x)
     return x
 
 
@@ -285,6 +293,7 @@ def task_output(
             num_depth_bins=num_depth_bins,
             min_depth=min_depth,
             max_depth=max_depth,
+            data_format=data_format,
             name="depth_bin_regressor",
         )(logits)
         return "predicted_depth", depth
@@ -519,8 +528,8 @@ class Tipsv2DptDensePredict(Tipsv2DptBase):
 
     One shared TIPSv2 vision backbone feeds two independent DPT necks + decoders in a
     single forward pass. Input pixels in ``[0, 1]``. Output dict: ``predicted_depth``
-    ``(B, H', W')`` (meters) and ``segmentation_logits`` ``(B, H', W', num_labels)`` at
-    the DPT feature resolution.
+    ``(B, H', W')`` (meters) and ``segmentation_logits`` ``(B, H', W', num_labels)``
+    (``(B, num_labels, H', W')`` in ``channels_first``) at the DPT feature resolution.
 
     References:
     - [TIPSv2](https://huggingface.co/papers/2604.12012)

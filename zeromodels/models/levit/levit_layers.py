@@ -4,6 +4,8 @@ import keras
 import numpy as np
 from keras import layers, ops
 
+from zeromodels.base.base_position import resample_grid, square_side, stored_array
+
 # torch BatchNorm default eps; only eps matters at inference (running stats).
 BN_EPS = 1e-5
 
@@ -41,6 +43,22 @@ def levit_attention_subsample_bias_index(resolution_in, resolution_out, stride):
         np.array(indices, dtype="int64").reshape(len(points_), len(points)),
         len(offsets),
     )
+
+
+def levit_resize_attention_biases(biases, resolution, name):
+    """Resize a ``(num_heads, side**2)`` bias table to another token resolution.
+
+    Both index functions above number the offsets ``(|dy|, |dx|)`` row by row. The
+    table is mirrored to signed offsets first, so a zero offset stays a zero offset.
+    """
+    num_heads = biases.shape[0]
+    side = square_side(biases.shape[1], name)
+    table = biases.reshape(num_heads, side, side).transpose(1, 2, 0)
+    signed = np.abs(np.arange(1 - side, side))
+    size = 2 * resolution - 1
+    table = resample_grid(table[signed][:, signed], (size, size), "bicubic")
+    table = table[resolution - 1 :, resolution - 1 :]
+    return table.reshape(resolution**2, num_heads).T
 
 
 def levit_subsample(x, stride, resolution):
@@ -157,6 +175,15 @@ class LevitAttention(layers.Layer):
         )
         self.built = True
 
+    def load_own_variables(self, store):
+        if store["0"].shape[1] == self.num_offsets:
+            super().load_own_variables(store)
+            return
+        biases = levit_resize_attention_biases(
+            stored_array(store, "0"), self.resolution, self.name
+        )
+        self.attention_biases.assign(biases)
+
     def call(self, x):
         batch = ops.shape(x)[0]
         per_head = self.out_dim_keys_values // self.num_heads
@@ -247,6 +274,15 @@ class LevitAttentionSubsample(layers.Layer):
             name="attention_biases",
         )
         self.built = True
+
+    def load_own_variables(self, store):
+        if store["0"].shape[1] == self.num_offsets:
+            super().load_own_variables(store)
+            return
+        biases = levit_resize_attention_biases(
+            stored_array(store, "0"), self.resolution_in, self.name
+        )
+        self.attention_biases.assign(biases)
 
     def call(self, x):
         batch = ops.shape(x)[0]
