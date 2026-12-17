@@ -1,10 +1,13 @@
+import ast
 import os
+from pathlib import Path
 
 import keras
 import numpy as np
 import pytest
 from keras import ops
 
+import zeromodels
 from tests.base.model_test_registry import (
     MODEL_TEST_CONFIGS,
     create_test_input,
@@ -568,3 +571,19 @@ def test_kimi_expands_each_image_against_its_own_grid():
 
     with pytest.raises(ValueError, match="placeholders"):
         proc.expand_images(f"a{IMAGE_TOKEN}b", [(1, 4, 4), (1, 2, 2)])
+
+
+def test_every_image_resize_names_its_data_format():
+    """``ops.image.resize`` without ``data_format`` follows the global setting, so it
+    resizes the wrong axes of a tensor whose layout is fixed."""
+    root = Path(zeromodels.__file__).parent
+    missing = []
+    for path in sorted(root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and ast.unparse(node.func).endswith("ops.image.resize")
+                and "data_format" not in {k.arg for k in node.keywords}
+            ):
+                missing.append(f"{path.relative_to(root)}:{node.lineno}")
+    assert not missing, f"pass data_format to ops.image.resize in: {missing}"

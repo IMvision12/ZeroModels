@@ -523,7 +523,10 @@ class SigLIPPositionEmbedding(layers.Layer):
         embeddings_2d = ops.reshape(embeddings, (source_h, source_w, embed_dim))
         embeddings_2d = ops.expand_dims(embeddings_2d, axis=0)
         interpolated = ops.image.resize(
-            embeddings_2d, size=(target_h, target_w), interpolation="bilinear"
+            embeddings_2d,
+            size=(target_h, target_w),
+            interpolation="bilinear",
+            data_format="channels_last",
         )
         interpolated = ops.squeeze(interpolated, axis=0)
         interpolated = ops.reshape(interpolated, (target_h * target_w, embed_dim))

@@ -68,6 +68,7 @@ class SAMAbsolutePositionEmbedding(layers.Layer):
             size=(self.image_embedding_size, self.image_embedding_size),
             interpolation="bilinear",
             antialias=True,
+            data_format="channels_last",
         )
         self.pos_embed.assign(pos_embed)
 
@@ -801,6 +802,7 @@ class SAMVisionAttention(layers.Layer):
                 ops.expand_dims(rel_pos_resized, axis=-1),
                 (ops.shape(rel_pos_resized)[1], max_rel_dist),
                 interpolation="bilinear",
+                data_format="channels_last",
             )
             rel_pos_resized = ops.squeeze(rel_pos_resized, axis=-1)
             rel_pos_resized = ops.transpose(
@@ -927,6 +929,7 @@ class SAMVisionAttention(layers.Layer):
                 size=(head_dim, target_size),
                 interpolation="bilinear",
                 antialias=True,
+                data_format="channels_last",
             )
             rel_pos = ops.squeeze(rel_pos, axis=-1)
             rel_pos = ops.transpose(rel_pos, (0, 2, 1))
