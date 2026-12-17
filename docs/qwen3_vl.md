@@ -185,7 +185,7 @@ Qwen3-VL vision tower: learned pos-embeds -> GELU blocks -> merger + DeepStack.
 
 ### `Qwen3VLProcessor`
 
-Qwen3-VL image+text processor: like :class:`Qwen2VLProcessor` but with a 16px patch and the Qwen3-VL image normalization (``[0.5]*3``).
+Qwen3-VL image+text processor: like :class:`Qwen2VLProcessor` but with the Qwen3-VL image settings: a 16px patch, ``[0.5]*3`` normalization and larger images.
 
 | Arg | Default | Meaning |
 |---|---|---|
@@ -193,6 +193,8 @@ Qwen3-VL image+text processor: like :class:`Qwen2VLProcessor` but with a 16px pa
 | `patch_size` | `16` | patch size |
 | `spatial_merge_size` | `2` | patch-merge factor before the decoder |
 | `temporal_patch_size` | `2` | frames per temporal patch |
+| `min_pixels` | `65536` | smaller images are enlarged to this many pixels |
+| `max_pixels` | `16777216` | larger images are shrunk to this many pixels |
 
 ## End-to-end example
 
@@ -285,6 +287,15 @@ for text in processor.batch_decode(outputs):
 Text-only prompts batch the same way: pass `text=[...]` with no `images`.
 
 ### Lower memory
+
+Images keep up to 16 megapixels, and the vision encoder's memory grows with the
+square of the image area. If large photos run out of memory, lower the limit:
+
+```python
+processor = Qwen3VLProcessor.from_weights(
+    "zeromodels/qwen3-vl-2b-instruct", max_pixels=1024 * 1024
+)
+```
 
 Larger checkpoints load in bf16 or weight-only quantized. See
 [quantization.md](quantization.md):

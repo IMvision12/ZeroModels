@@ -143,7 +143,8 @@ generate(
 Image + text processor: a 16px-patch Qwen image processor paired with the Qwen3.5
 tokenizer. Call it on a chat conversation (text and `image` items) and it returns
 `{"input_ids", "attention_mask", "pixel_values", "image_grid_thw"}`, ready to splat into
-`generate`. Decode with `.decode(ids)` / `.batch_decode(ids)`.
+`generate`. Decode with `.decode(ids)` / `.batch_decode(ids)`. Images keep up to 16
+megapixels; pass a lower `max_pixels` if large photos run out of memory.
 
 ### `Qwen3_5Tokenizer`
 

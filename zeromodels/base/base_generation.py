@@ -9,6 +9,20 @@ from zeromodels.base import base_attention
 from zeromodels.base.base_mixin import inference_scope
 from zeromodels.samplers import GreedySampler
 
+# Prefill inputs by the placeholder token they fill. ``pixel_values*`` next to a
+# ``*_grid_thw`` hold one entry per patch, everything else one per image / tile / clip.
+MEDIA_INPUTS = {
+    "image_token_id": (
+        "pixel_values",
+        "high_res_pixel_values",
+        "pixel_position_ids",
+        "image_sizes",
+        "image_grid_thw",
+    ),
+    "video_token_id": ("pixel_values_videos", "video_grid_thw"),
+    "audio_token_id": ("input_features", "input_features_mask"),
+}
+
 
 class BaseGeneration:
     """Backend-agnostic autoregressive generation for decoder-only LMs (mirrors HF's ``GenerationMixin``).
@@ -39,7 +53,8 @@ class BaseGeneration:
     of the prefill mask open so a leading-pad query row is never fully masked, and (2)
     accept a ``key_padding`` (``(batch, max_len)``, 1 = real / 0 = leading pad) in
     ``call_with_cache`` and add it to its decode key mask. Multimodal prefill keeps
-    bucketing regardless (its per-row extra inputs are not realigned).
+    bucketing regardless, and each group gets the images / clips whose placeholder
+    tokens its prompts hold (see :meth:`split_media`).
 
     Performance comes from a single fused decode loop (``keras.ops.while_loop`` over a
     constant-shape cache) wrapped in a per-backend compiled function -- ``jax.jit`` with
@@ -194,15 +209,16 @@ class BaseGeneration:
                     )
                 else:
                     ids_np = np.asarray(ops.convert_to_numpy(input_ids))
+                    mask_np = np.asarray(ops.convert_to_numpy(padding_mask)) != 0
+                    prompts = [row[keep] for row, keep in zip(ids_np, mask_np)]
+                    media = self.split_media(prompts, prefill_inputs)
                     out = np.zeros((batch, max_new_tokens), dtype="int32")
                     for length in sorted(set(real_lens.tolist())):
                         rows = np.nonzero(real_lens == length)[0]
-                        group_ids = ops.convert_to_tensor(ids_np[rows][:, :length])
-                        row_index = ops.convert_to_tensor(rows)
-                        group_prefill = {
-                            k: ops.take(v, row_index, axis=0)
-                            for k, v in prefill_inputs.items()
-                        }
+                        group_ids = ops.convert_to_tensor(
+                            np.stack([prompts[row] for row in rows])
+                        )
+                        group_prefill = self.media_of(media, rows)
                         group_out = self.generate(
                             group_ids,
                             attention_mask=None,
@@ -243,6 +259,91 @@ class BaseGeneration:
         cache_key = (max_new_tokens, eos, attention_mask is not None, sampler_key)
         fn = self.cached_generate_function(cache_key, max_new_tokens, eos, sampler)
         return self.run_compiled(fn, (input_ids, padding_mask), noise)
+
+    def media_token_weights(self, media):
+        """How many placeholder tokens each image / clip takes, up to a common factor.
+
+        ``media`` holds the inputs of one placeholder token as in ``MEDIA_INPUTS``.
+        Models whose encoder counts differently override this.
+        """
+        for key in ("image_grid_thw", "video_grid_thw"):
+            if key in media:
+                return np.prod(media[key], axis=1)
+        if "image_sizes" in media:
+            cell = self.patch_size * self.spatial_merge_size
+            return np.prod(media["image_sizes"] // cell, axis=1)
+        if "pixel_position_ids" in media:
+            return (media["pixel_position_ids"] != -1).any(axis=-1).sum(axis=1)
+        if "input_features_mask" in media:
+            return (media["input_features_mask"] != 0).sum(axis=1)
+        return np.ones(len(next(iter(media.values()))), dtype="int64")
+
+    def split_media(self, prompts, prefill_inputs):
+        """Find which entries of each prefill input belong to which prompt.
+
+        Media come in prompt order and their placeholder tokens say where each one
+        ends, so a prompt may hold any number of them.
+
+        Args:
+            prompts: Token ids of each prompt, without padding.
+            prefill_inputs: The media inputs of the whole batch; ``None`` is skipped.
+
+        Returns:
+            ``{name: (tensor, [entry indices of each prompt])}``.
+        """
+        inputs = {
+            k: ops.convert_to_tensor(v)
+            for k, v in prefill_inputs.items()
+            if v is not None
+        }
+        split = {}
+        for token_name, keys in MEDIA_INPUTS.items():
+            stream = {k: inputs.pop(k) for k in keys if k in inputs}
+            if not stream:
+                continue
+            # Only shapes are needed of the (large) pixels and features.
+            host = {
+                k: np.zeros((int(v.shape[0]), 0))
+                if k.startswith(("pixel_values", "high_res")) or k == "input_features"
+                else np.asarray(ops.convert_to_numpy(v))
+                for k, v in stream.items()
+            }
+            token_id = getattr(self, token_name)
+            held = np.array([int((p == token_id).sum()) for p in prompts])
+            weights = np.asarray(self.media_token_weights(host)).astype("int64")
+            # Compare in units of 1 / (total weight * total tokens) to stay exact.
+            ends = np.cumsum(weights) * held.sum()
+            prompt_ends = np.cumsum(held) * weights.sum()
+            owner = np.minimum(np.searchsorted(prompt_ends, ends), len(prompts) - 1)
+            filled = np.bincount(owner, weights * held.sum(), len(prompts))
+            if not held.sum() or not np.array_equal(filled, held * weights.sum()):
+                raise ValueError(
+                    f"The {' / '.join(stream)} of {len(weights)} images or clips do "
+                    f"not fit the placeholder tokens of the prompts, which hold "
+                    f"{held.tolist()} of them (token id {token_id})."
+                )
+            grid = next((v for k, v in host.items() if k.endswith("grid_thw")), None)
+            for k, v in stream.items():
+                entry_owner = owner
+                if grid is not None and not k.endswith("grid_thw"):
+                    entry_owner = np.repeat(owner, np.prod(grid, axis=1))
+                split[k] = (
+                    v,
+                    [np.nonzero(entry_owner == r)[0] for r in range(len(prompts))],
+                )
+        for k, v in inputs.items():
+            split[k] = (v, [np.array([row]) for row in range(len(prompts))])
+        return split
+
+    @staticmethod
+    def media_of(split, rows):
+        """Prefill inputs of the prompts ``rows`` (ascending), from a :meth:`split_media`
+        result. Inputs these prompts have no media for are left out."""
+        return {
+            k: ops.take(v, np.concatenate([entries[r] for r in rows]), axis=0)
+            for k, (v, entries) in split.items()
+            if any(len(entries[r]) for r in rows)
+        }
 
     def left_align_prompts(self, input_ids, padding_mask, real_lens):
         ids = np.asarray(ops.convert_to_numpy(input_ids))

@@ -105,7 +105,8 @@ print(tokenizer.decode(outputs[0]))
 ### `Qwen3VLMoeProcessor`
 
 Image/video + text processor (ChatML + image-pad expansion), a 16px-patch Qwen-VL
-processor with the Qwen3-VL-MoE tokenizer and video processor.
+processor with the Qwen3-VL-MoE tokenizer and video processor. Images keep up to 16
+megapixels; pass a lower `max_pixels` if large photos run out of memory.
 
 ## End-to-end example
 

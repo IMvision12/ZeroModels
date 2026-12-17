@@ -1,4 +1,5 @@
 import keras
+import numpy as np
 from keras import layers, ops
 
 from zeromodels.base import (
@@ -709,6 +710,24 @@ class MiniMaxM3VLConditionalGenerate(MiniMaxM3VLModel, BaseGeneration):
         if self.lm_head is not None:
             return self.lm_head(hidden)
         return ops.matmul(hidden, ops.transpose(self.token_embedding.embeddings))
+
+    def prepare_inputs(self, inputs):
+        # The vision tower attends over all the patches it is given, so each prompt's
+        # media are encoded on their own: otherwise prompts would see each other's.
+        ids = inputs["input_ids"]
+        media = {k: v for k, v in inputs.items() if k != "input_ids" and v is not None}
+        if not media or int(ids.shape[0]) == 1:
+            return super().prepare_inputs(inputs)
+        split = self.split_media(np.asarray(ops.convert_to_numpy(ids)), media)
+        return ops.concatenate(
+            [
+                super(MiniMaxM3VLConditionalGenerate, self).prepare_inputs(
+                    {"input_ids": ids[row : row + 1], **self.media_of(split, [row])}
+                )
+                for row in range(int(ids.shape[0]))
+            ],
+            axis=0,
+        )
 
     def build_cache(
         self,

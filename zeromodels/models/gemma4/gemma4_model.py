@@ -1530,6 +1530,12 @@ class Gemma4ConditionalGenerate(Gemma4MultimodalModel, BaseGeneration):
             logits = ops.tanh(logits / cap) * cap
         return logits
 
+    def media_token_weights(self, media):
+        if "input_features_mask" in media:
+            # Two stride-2 convolutions keep every fourth frame.
+            return (media["input_features_mask"][:, ::4] != 0).sum(axis=1)
+        return super().media_token_weights(media)
+
     def build_cache(
         self,
         token_ids,
