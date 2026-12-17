@@ -1421,6 +1421,11 @@ class Gemma3nConditionalGenerate(Gemma3nModel, BaseGeneration):
             logits = ops.tanh(logits / cap) * cap
         return logits
 
+    def media_token_weights(self, media):
+        # Every clip is padded to the same number of soft tokens.
+        media = {k: v for k, v in media.items() if k != "input_features_mask"}
+        return super().media_token_weights(media)
+
     def build_cache(
         self,
         token_ids,

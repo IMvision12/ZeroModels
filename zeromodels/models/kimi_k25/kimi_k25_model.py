@@ -528,6 +528,12 @@ class KimiK25ConditionalGenerate(KimiK25Model, BaseGeneration):
             return self.lm_head(hidden)
         return ops.matmul(hidden, ops.transpose(self.token_embedding.embeddings))
 
+    def media_token_weights(self, media):
+        if "video_grid_thw" in media:
+            # A clip is averaged over its frames.
+            return media["video_grid_thw"][:, 1] * media["video_grid_thw"][:, 2]
+        return super().media_token_weights(media)
+
     def build_cache(
         self,
         token_ids,
