@@ -8,6 +8,8 @@ from zeromodels.base import BidirectionalMask
 from zeromodels.models.bert.bert_model import bert_backbone
 from zeromodels.models.gemma3.gemma3_layers import Gemma3DecoderLayer, Gemma3RMSNorm
 from zeromodels.models.gemma3.gemma3_model import gemma3_rope_tables
+from zeromodels.models.gemma4.gemma4_layers import Gemma4DecoderLayer, Gemma4RMSNorm
+from zeromodels.models.gemma4.gemma4_model import Gemma4Reshape4D, gemma4_rope_tables
 from zeromodels.models.mpnet.mpnet_model import mpnet_backbone
 from zeromodels.models.roberta.roberta_model import roberta_backbone
 
@@ -349,20 +351,111 @@ def build_gemma3_text(inputs, config):
     return Gemma3RMSNorm(eps=config.layer_norm_eps, name="final_norm")(hidden)
 
 
+def build_embedding_gemma2(inputs, config):
+    """Gemma 4 text layers run as a bidirectional encoder (EmbeddingGemma 2, text only).
+
+    The last layer projects every token to ``embedding_dim`` before the pooling.
+    """
+    num_kv_heads = config.num_kv_heads or config.num_heads
+    head_dim = config.head_dim or config.embed_dim // config.num_heads
+    num_global_kv_heads = config.num_global_kv_heads or num_kv_heads
+    global_head_dim = config.global_head_dim or head_dim
+    ple_dim = config.hidden_size_per_layer_input or config.embed_dim
+    layer_types = config.layer_types or [
+        "sliding_attention"
+        if (i + 1) % config.sliding_window_pattern
+        else "full_attention"
+        for i in range(config.num_layers)
+    ]
+    if len(layer_types) != config.num_layers:
+        raise ValueError(
+            f"layer_types has {len(layer_types)} entries for {config.num_layers} layers"
+        )
+    input_ids, attention_mask = inputs["input_ids"], inputs["attention_mask"]
+
+    embedding = layers.Embedding(
+        config.vocab_size, config.embed_dim, name="token_embedding"
+    )
+    compute_dtype = embedding.compute_dtype
+    hidden = embedding(input_ids) * ops.cast(config.embed_dim**0.5, compute_dtype)
+
+    # Projection-only Per-Layer Embeddings: unlike Gemma 4 there is no per-layer token
+    # table, the signal comes from the input embeddings alone.
+    ple = layers.Dense(
+        config.num_layers * ple_dim, use_bias=False, name="per_layer_model_projection"
+    )(hidden)
+    ple = Gemma4Reshape4D(config.num_layers, ple_dim, name="ple_reshape")(
+        ple * ops.cast(config.embed_dim**-0.5, compute_dtype)
+    )
+    ple = Gemma4RMSNorm(eps=config.layer_norm_eps, name="per_layer_projection_norm")(
+        ple
+    )
+
+    position_ids = ops.cumsum(ops.ones_like(input_ids), axis=-1) - 1
+    local_rope, global_rope = (
+        gemma4_rope_tables(position_ids, dim, dim, theta, compute_dtype)
+        for dim, theta in (
+            (head_dim, config.rope_local_theta),
+            (global_head_dim, config.rope_theta),
+        )
+    )
+    # Unlike gemma3_text, ``sliding_window`` is how far the window reaches on each side.
+    sliding_mask = BidirectionalMask(config.sliding_window, name="sliding_mask")(
+        attention_mask
+    )
+    full_mask = BidirectionalMask(name="full_mask")(attention_mask)
+
+    for i, layer_type in enumerate(layer_types):
+        is_global = layer_type == "full_attention"
+        cos, sin = global_rope if is_global else local_rope
+        hidden, _ = Gemma4DecoderLayer(
+            config.embed_dim,
+            config.mlp_dim,
+            config.num_heads,
+            num_global_kv_heads if is_global else num_kv_heads,
+            global_head_dim if is_global else head_dim,
+            hidden_size_per_layer_input=ple_dim,
+            norm_eps=config.layer_norm_eps,
+            name=f"encoder_layer_{i}",
+        )(
+            hidden,
+            cos,
+            sin,
+            attention_mask=full_mask if is_global else sliding_mask,
+            per_layer_input=ple[:, :, i, :],
+        )
+    hidden = Gemma4RMSNorm(eps=config.layer_norm_eps, name="final_norm")(hidden)
+    return layers.Dense(
+        config.embedding_dim or config.embed_dim,
+        use_bias=False,
+        name="embedding_projection",
+    )(hidden)
+
+
 class SentenceTransformerBackbone(NamedTuple):
     """One encoder ``ZMSentenceTransformer`` can be built on.
 
     ``build(inputs, config)`` wires the encoder into the functional graph and
     returns the token embeddings; ``token_type_ids`` says whether the encoder (and
-    so the model and the tokenizer) takes segment ids.
+    so the model and the tokenizer) takes segment ids. ``rotary`` encoders have no
+    position table. ``needs_forward`` marks encoders whose blocks create their weights
+    in a concrete forward only, not while the graph is traced.
     """
 
     build: Callable
     token_type_ids: bool
+    rotary: bool = False
+    needs_forward: bool = False
+
+
+EMBEDDING_GEMMA2 = SentenceTransformerBackbone(
+    build_embedding_gemma2, token_type_ids=False, rotary=True, needs_forward=True
+)
 
 
 # backbone_type -> encoder. MPNet / BERT / RoBERTa / XLM-R reuse the zeromodels.models
-# encoders, gemma3_text reuses the Gemma 3 layers; DistilBERT and ALBERT are built above.
+# encoders, gemma3_text and embedding_gemma2 reuse the Gemma layers; DistilBERT and ALBERT are
+# built above.
 SENTENCE_TRANSFORMER_BACKBONES = {
     "mpnet": SentenceTransformerBackbone(build_mpnet, token_type_ids=False),
     "bert": SentenceTransformerBackbone(build_bert, token_type_ids=True),
@@ -370,7 +463,11 @@ SENTENCE_TRANSFORMER_BACKBONES = {
     "xlm-roberta": SentenceTransformerBackbone(build_roberta, token_type_ids=True),
     "distilbert": SentenceTransformerBackbone(build_distilbert, token_type_ids=False),
     "albert": SentenceTransformerBackbone(build_albert, token_type_ids=True),
-    "gemma3_text": SentenceTransformerBackbone(build_gemma3_text, token_type_ids=False),
+    "gemma3_text": SentenceTransformerBackbone(
+        build_gemma3_text, token_type_ids=False, rotary=True
+    ),
+    "embedding_gemma2": EMBEDDING_GEMMA2,
+    "embedding_gemma2_text": EMBEDDING_GEMMA2,
 }
 
 

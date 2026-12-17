@@ -44,11 +44,11 @@ Encoders for embeddings and masked language modelling, and decoder LLMs, dense a
 Dense sentence embeddings for similarity, semantic search and clustering. Every checkpoint
 loads through two classes, `ZMSentenceTransformer` and `ZMSentenceTransformerTokenizer`
 from `zeromodels.sentence_transformers`: a Keras encoder (MPNet, BERT, RoBERTa, XLM-R,
-DistilBERT, ALBERT or Gemma 3, chosen by the checkpoint's `backbone_type`) followed by its
+DistilBERT, ALBERT, Gemma 3 or Gemma 4, chosen by the checkpoint's `backbone_type`) followed by its
 declared pooling, optional Dense projection and optional L2 normalization.
 
-- [Sentence Transformers](sentence_transformer.md): API, usage, all 13 checkpoints
-  and EmbeddingGemma 300M
+- [Sentence Transformers](sentence_transformer.md): API, usage and all 15 checkpoints
+  (EmbeddingGemma 300M and 2 included)
 
 ## Diffusion models
 
@@ -100,7 +100,6 @@ Vision-language encoders, generative VLMs, grounding across detection, OCR, poin
 - [CLIP](clip.md)
 - [DeepSeek-VL](deepseek_vl.md)
 - [DeepSeek-VL Hybrid](deepseek_vl_hybrid.md)
-- [EmbeddingGemma 2](embedding_gemma2.md)
 - [Gemma 3](gemma3.md)
 - [Gemma 4](gemma4.md)
 - [Gemma 4 Unified](gemma4_unified.md)

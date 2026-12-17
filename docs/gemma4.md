@@ -141,7 +141,7 @@ generate(
 | `max_new_tokens` | `None` | tokens to generate |
 | `eos_token_id` | `None` | stop token (defaults to the tokenizer's) |
 | `sampler` / `seed` | `None` | sampling strategy (greedy when unset) / seed |
-| `pixel_values` / `pixel_position_ids` | `None` | image patches + 2-D coords |
+| `pixel_values` / `pixel_position_ids` | `None` | image patches + 2-D coords (`(-1, -1)` marks a padding patch, which is ignored) |
 | `input_features` / `input_features_mask` | `None` | audio frames + mask |
 
 ### `Gemma4TextGenerate`

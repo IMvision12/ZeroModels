@@ -26,7 +26,7 @@ MODELS = [
     "Gemma4UnifiedConditionalGenerate",
     "Gemma3nTextModel",
     "Gemma3nConditionalGenerate",
-    "EmbeddingGemma2TextModel",
+    "EmbeddingGemma2SentenceTransformer",
     "GptOssTextGenerate",
     "Qwen3TextGenerate",
 ]

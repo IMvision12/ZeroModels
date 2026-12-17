@@ -58,6 +58,7 @@ Documentation sources are also available in [`docs/`](docs/).
 | distiluse-base-multilingual-cased-v1 | [Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation](https://arxiv.org/abs/2004.09813) | `sentence-transformers` |
 | distiluse-base-multilingual-cased-v2 | [Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation](https://arxiv.org/abs/2004.09813) | `sentence-transformers` |
 | EmbeddingGemma 300M | [google/embeddinggemma-300m](https://huggingface.co/google/embeddinggemma-300m) | `sentence-transformers` (gated) |
+| EmbeddingGemma 2 (text) | [google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2) | `sentence-transformers` |
 
 <br>
 
@@ -266,7 +267,6 @@ Documentation sources are also available in [`docs/`](docs/).
     | Gemma 3n | [google/gemma-3n-E4B](https://huggingface.co/google/gemma-3n-E4B) | `transformers` (gated) |
     | Gemma 4 | [Gemma 4 Technical Report](https://arxiv.org/abs/2607.02770) | `transformers` |
     | Gemma 4 Unified | [Gemma 4 Technical Report](https://arxiv.org/abs/2607.02770) | `transformers` |
-    | EmbeddingGemma 2 | [google/embeddinggemma-2](https://huggingface.co/google/embeddinggemma-2) | `transformers` |
     | Mistral 3 | [mistralai/Mistral-Small-3.1-24B-Instruct-2503](https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Instruct-2503) | `transformers` |
     | DeepSeek-VL | [DeepSeek-VL: Towards Real-World Vision-Language Understanding](https://arxiv.org/abs/2403.05525) | `transformers` |
     | Janus-Pro | [Janus-Pro: Unified Multimodal Understanding and Generation with Data and Model Scaling](https://arxiv.org/abs/2501.17811) | `transformers` |

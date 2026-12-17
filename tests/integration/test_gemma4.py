@@ -11,11 +11,24 @@ from keras import ops
 from tests.integration.test_embedding_gemma import (
     numpy,
     pad,
-    patches,
     randomize,
     state_dict,
 )
 from zeromodels.models.gemma4 import Gemma4ConditionalGenerate
+
+PATCHES = 4 * 9  # room for 4 soft tokens per image
+
+
+def patches(rng, grids):
+    """Random patches for each (height, width) grid, padded to ``PATCHES``."""
+    pixels = np.zeros((len(grids), PATCHES, 768), dtype="float32")
+    positions = -np.ones((len(grids), PATCHES, 2), dtype="int32")
+    for i, (h, w) in enumerate(grids):
+        pixels[i, : h * w] = rng.random((h * w, 768))
+        grid = np.meshgrid(np.arange(w), np.arange(h))
+        positions[i, : h * w] = np.stack(grid, axis=-1).reshape(-1, 2)
+    return pixels, positions, [h * w // 9 for h, w in grids]
+
 
 torch = pytest.importorskip("torch")
 transformers = pytest.importorskip("transformers")

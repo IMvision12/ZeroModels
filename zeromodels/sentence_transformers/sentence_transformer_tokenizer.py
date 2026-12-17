@@ -162,6 +162,14 @@ class ZMSentenceTransformerTokenizer(BaseTokenizer):
             )
             or {}
         )
+        if get_backbone(hf_config["model_type"]).rotary:
+            # Like Sentence Transformers: the model's own length is the limit when the
+            # repo declares none, or a longer one.
+            text = hf_config.get("text_config", hf_config)
+            limits = (tc.get("model_max_length"), text.get("max_position_embeddings"))
+            limits = [limit for limit in limits if limit is not None]
+            if limits:
+                tc["model_max_length"] = int(min(limits))
         kwargs.setdefault("tokenizer_config", tc)
         kwargs.setdefault(
             "sentence_transformer_config",

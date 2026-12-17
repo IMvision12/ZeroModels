@@ -33,7 +33,6 @@ from zeromodels.models import (
     efficientnet_lite,
     efficientnetv2,
     electra,
-    embedding_gemma2,
     eomt,
     flexivit,
     gemma,

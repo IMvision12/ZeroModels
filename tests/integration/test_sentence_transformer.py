@@ -116,7 +116,7 @@ def test_all_published_sentence_transformer_variants_are_in_offline_registry():
 
 @pytest.mark.parametrize(
     "backbone_type",
-    ("mpnet", "bert", "roberta", "xlm-roberta", "distilbert", "albert", "gemma3_text"),
+    sorted(SENTENCE_TRANSFORMER_BACKBONES),
 )
 def test_backbone_builds_and_returns_sentence_embeddings(backbone_type):
     model = ZMSentenceTransformer(
@@ -161,12 +161,36 @@ def test_pooling_parser_accepts_exactly_one_supported_mode(
     )
 
 
-def test_pooling_parser_rejects_ambiguous_modes(monkeypatch, tmp_path):
+@pytest.mark.parametrize("mode", ("mean", "cls", "max", ["mean"]))
+def test_pooling_parser_reads_the_current_format(monkeypatch, tmp_path, mode):
     config_path = tmp_path / "config.json"
     config_path.write_text(
-        json.dumps({"pooling_mode_mean_tokens": True, "pooling_mode_cls_token": True}),
-        encoding="utf-8",
+        json.dumps({"pooling_mode": mode, "include_prompt": True}), encoding="utf-8"
     )
+    monkeypatch.setattr(
+        "huggingface_hub.hf_hub_download", lambda *args, **kwargs: str(config_path)
+    )
+    expected = mode if isinstance(mode, str) else mode[0]
+    assert (
+        ZMSentenceTransformer._pooling_from_module_dir("example/model", "1_Pooling")
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    "config",
+    (
+        {"pooling_mode_mean_tokens": True, "pooling_mode_cls_token": True},
+        {"pooling_mode_mean_tokens": True, "pooling_mode_lasttoken": True},
+        {"pooling_mode": ["mean", "cls"]},
+        {"pooling_mode": "lasttoken"},
+        {"pooling_mode": "mean", "include_prompt": False},
+        {},
+    ),
+)
+def test_pooling_parser_rejects_unsupported_modes(monkeypatch, tmp_path, config):
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
     monkeypatch.setattr(
         "huggingface_hub.hf_hub_download", lambda *args, **kwargs: str(config_path)
     )

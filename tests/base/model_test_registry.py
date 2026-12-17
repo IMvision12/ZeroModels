@@ -3130,6 +3130,35 @@ MODEL_TEST_CONFIGS = {
             "token_embeddings": (2, 16, 32),
         },
     },
+    # Gemma 4 text layers as a bidirectional encoder (EmbeddingGemma 2).
+    "EmbeddingGemma2SentenceTransformer": {
+        "module": "zeromodels.sentence_transformers",
+        "model_cls": "ZMSentenceTransformer",
+        "model_type": "llm",
+        "init_kwargs": {
+            "backbone_type": "embedding_gemma2",
+            "vocab_size": 128,
+            "embed_dim": 32,
+            "num_layers": 3,
+            "num_heads": 2,
+            "num_kv_heads": 2,
+            "num_global_kv_heads": 1,
+            "head_dim": 8,
+            "global_head_dim": 16,
+            "hidden_size_per_layer_input": 16,
+            "embedding_dim": 24,
+            "mlp_dim": 64,
+            "sliding_window": 4,
+            "sliding_window_pattern": 3,
+            "max_seq_len": 32,
+        },
+        "input_factory": "modernbert_input",
+        "input_factory_kwargs": {"seq_len": 16},
+        "expected_output_shape": {
+            "embeddings": (2, 24),
+            "token_embeddings": (2, 16, 24),
+        },
+    },
     # ---- Text encoders (XLM-RoBERTa) ----
     "XLMRobertaModel": {
         "module": "zeromodels.models.xlm_roberta",
@@ -4712,41 +4741,6 @@ MODEL_TEST_CONFIGS["Gemma3nConditionalGenerate"] = {
     "input_factory": "causal_lm_input",
     "expected_output_shape": {"logits": (2, 6, 128)},
 }
-
-
-# EmbeddingGemma 2: the towers are keyed by vision_config / audio_config, so a
-# text_config-only build is the plain text encoder. tests/integration/
-# test_embedding_gemma.py covers the towers.
-_eg2_text = {
-    "vocab_size": 128,
-    "embed_dim": 32,
-    "mlp_dim": 64,
-    "num_layers": 3,
-    "num_heads": 4,
-    "num_kv_heads": 2,
-    "head_dim": 8,
-    "global_head_dim": 16,
-    "hidden_size_per_layer_input": 16,
-    "embedding_dim": 40,
-    "sliding_window": 4,
-    "sliding_window_pattern": 3,
-}
-for _eg2_cls, _eg2_kwargs in (
-    ("EmbeddingGemma2TextModel", _eg2_text),
-    ("EmbeddingGemma2Model", {"text_config": _eg2_text}),
-):
-    MODEL_TEST_CONFIGS[_eg2_cls] = {
-        "module": "zeromodels.models.embedding_gemma2",
-        "model_cls": _eg2_cls,
-        "model_type": "llm",
-        "init_kwargs": dict(_eg2_kwargs),
-        "input_factory": "modernbert_input",
-        "input_factory_kwargs": {"seq_len": 16},
-        "expected_output_shape": {
-            "embeddings": (2, 40),
-            "last_hidden_state": (2, 16, 40),
-        },
-    }
 
 
 # Diffusion: one ZMDiffusion entry per family (model_type). Stable Diffusion 1.x:

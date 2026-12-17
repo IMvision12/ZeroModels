@@ -46,7 +46,7 @@ fine-tune of the same architecture loads exactly like the official weights.
 
 ## Sentence Transformer models
 
-All 13 ZeroModels-hosted Sentence Transformer checkpoints use
+All 15 ZeroModels-hosted Sentence Transformer checkpoints use
 `model_type: "sentence_transformer"`. The Auto loaders resolve them to
 `ZMSentenceTransformer` and `ZMSentenceTransformerTokenizer`:
 
@@ -65,7 +65,9 @@ pooling, optional Dense projection, and normalization—not just the text encode
 The tokenizer preserves the checkpoint's own preprocessing recipe. See
 [Sentence Transformers](sentence_transformer.md) for the concrete API. Original
 upstream `hf:sentence-transformers/...` configs describe their backbone type;
-use the concrete classes to load their sentence-embedding recipe.
+use the concrete classes to load their sentence-embedding recipe. One upstream repo does
+resolve directly, because its `model_type` is unambiguous: `hf:google/embeddinggemma-2`
+(text embeddings).
 
 Diffusion repos resolve the same way: every diffusion `model_type`
 (`stable_diffusion`, `stable_diffusion_xl`, `stable_diffusion_3_5`, `qwen_image`, ...)
@@ -121,6 +123,7 @@ the model **with its head**. Each is named after the ZeroModels task suffix:
 | `AutoZMConditionalGenerate` | multimodal / seq2seq generators | `qwen2_vl -> Qwen2VLConditionalGenerate` |
 | `AutoZMMaskedLM` | masked-LM heads | `bert -> BertMaskedLM` |
 | `AutoZMSequenceClassify` / `AutoZMTokenClassify` / `AutoZMQnA` / `AutoZMMultipleChoice` | text task heads | `bert -> BertSequenceClassify` |
+| `AutoZMTextEmbed` | text embedding models | `sentence_transformer -> ZMSentenceTransformer` |
 | `AutoZMZeroShotClassify` | contrastive zero-shot | `clip -> CLIPZeroShotClassify` |
 
 The backbone loader and the task loaders read the same repo; you pick the Auto for the

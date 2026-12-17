@@ -166,6 +166,7 @@ def test_no_transformers_name_collision():
         ("AutoZModel", "deberta_v2", "DebertaV2Model"),
         ("AutoZModel", "deberta_v3", "DebertaV3Model"),
         ("AutoZModel", "sentence_transformer", "ZMSentenceTransformer"),
+        ("AutoZModel", "embedding_gemma2", "ZMSentenceTransformer"),
     ],
 )
 def test_key_resolutions(auto_name, model_type, expected_cls):
@@ -464,9 +465,6 @@ _CROSS_FAMILY_EXEMPT = {
     # defined in the qwen2_vl module. The model / config are qwen2_5_vl.
     "qwen2_5_vl": {"qwen2_5_vl", "qwen2_vl"},
     "qwen2_5_vl_text": {"qwen2_5_vl", "qwen2_vl"},
-    # EmbeddingGemma 2 sees images through Gemma 4's vision tower and its
-    # preprocessing: the checkpoint's image processor IS Gemma4ImageProcessor.
-    "embedding_gemma2": {"embedding_gemma2", "gemma4"},
 }
 
 

@@ -10,7 +10,7 @@ import keras
 from keras import layers, ops
 
 from zeromodels.base import BaseModel
-from zeromodels.base.base_mixin import warn_skipped
+from zeromodels.base.base_mixin import inference_scope, warn_skipped
 from zeromodels.conversion.hf_download_utils import download_hf_state_dict
 from zeromodels.conversion.weight_transfer_util import skip_mismatched_weights
 
@@ -20,6 +20,18 @@ from .sentence_transformer_layers import (
     SentenceTransformerNormalize,
     SentenceTransformerPooling,
 )
+
+# ``modules.json`` types, as written before and since sentence-transformers 5.4.
+MODULE_TYPES = {
+    "sentence_transformers.models.Transformer": "Transformer",
+    "sentence_transformers.models.Pooling": "Pooling",
+    "sentence_transformers.models.Dense": "Dense",
+    "sentence_transformers.models.Normalize": "Normalize",
+    "sentence_transformers.base.modules.transformer.Transformer": "Transformer",
+    "sentence_transformers.sentence_transformer.modules.pooling.Pooling": "Pooling",
+    "sentence_transformers.base.modules.dense.Dense": "Dense",
+    "sentence_transformers.base.modules.normalize.Normalize": "Normalize",
+}
 
 # Class names hosted zm_config.json files declared before ZMSentenceTransformer; their
 # repos load unchanged.
@@ -62,7 +74,7 @@ class ZMSentenceTransformer(BaseModel):
 
     Args:
         backbone_type: Encoder family (MPNet, BERT, RoBERTa, XLM-R, DistilBERT, ALBERT,
-            Gemma 3).
+            Gemma 3, EmbeddingGemma 2 text).
         pooling: ``\"mean\"`` | ``\"cls\"`` | ``\"max\"``.
         normalize_embeddings: If True, L2-normalize the output vectors.
         projection_dim: Optional Dense width after pooling (None = identity).
@@ -105,6 +117,11 @@ class ZMSentenceTransformer(BaseModel):
         sliding_window_pattern=6,
         rope_theta=1000000.0,
         rope_local_theta=10000.0,
+        num_global_kv_heads=None,
+        global_head_dim=None,
+        hidden_size_per_layer_input=None,
+        embedding_dim=None,
+        layer_types=None,
         dropout=0.0,
         attention_dropout=0.0,
         pooling="mean",
@@ -156,6 +173,11 @@ class ZMSentenceTransformer(BaseModel):
             sliding_window_pattern=sliding_window_pattern,
             rope_theta=rope_theta,
             rope_local_theta=rope_local_theta,
+            num_global_kv_heads=num_global_kv_heads,
+            global_head_dim=global_head_dim,
+            hidden_size_per_layer_input=hidden_size_per_layer_input,
+            embedding_dim=embedding_dim,
+            layer_types=layer_types,
             dropout=dropout,
             attention_dropout=attention_dropout,
             pooling=pooling,
@@ -199,7 +221,7 @@ class ZMSentenceTransformer(BaseModel):
             )(pooled)
             out_dim = int(projection_dim)
         else:
-            out_dim = embed_dim
+            out_dim = int(sequence_output.shape[-1])
 
         if normalize_embeddings:
             embeddings = SentenceTransformerNormalize(name="normalize")(pooled)
@@ -237,6 +259,11 @@ class ZMSentenceTransformer(BaseModel):
         self.sliding_window_pattern = sliding_window_pattern
         self.rope_theta = rope_theta
         self.rope_local_theta = rope_local_theta
+        self.num_global_kv_heads = num_global_kv_heads
+        self.global_head_dim = global_head_dim
+        self.hidden_size_per_layer_input = hidden_size_per_layer_input
+        self.embedding_dim = embedding_dim
+        self.layer_types = layer_types
         self.dropout = dropout
         self.attention_dropout = attention_dropout
         self.pooling = pooling
@@ -249,6 +276,11 @@ class ZMSentenceTransformer(BaseModel):
         self.max_seq_len = max_seq_len
         self.output_embedding_dim = out_dim
         self.config = config
+
+        if backbone.needs_forward:
+            with inference_scope():
+                dummy = ops.ones((1, 2), dtype="int32")
+                self(dict.fromkeys(inputs, dummy))
 
     @classmethod
     def config_from_hf(cls, hf_config):
@@ -273,6 +305,8 @@ class ZMSentenceTransformer(BaseModel):
             }
         if kind == "gemma3_text":
             return cls._gemma3_config_from_hf(hf_config)
+        if kind in ("embedding_gemma2", "embedding_gemma2_text"):
+            return cls._embedding_gemma2_config_from_hf(hf_config)
         result = {
             "backbone_type": kind,
             "vocab_size": hf_config["vocab_size"],
@@ -339,6 +373,7 @@ class ZMSentenceTransformer(BaseModel):
             "head_dim": hf_config["head_dim"],
             "mlp_dim": hf_config["intermediate_size"],
             "max_position_embeddings": hf_config["max_position_embeddings"],
+            "max_seq_len": hf_config["max_position_embeddings"],
             "hidden_act": hf_config.get("hidden_activation", "gelu_pytorch_tanh"),
             "layer_norm_eps": hf_config.get("rms_norm_eps", 1e-6),
             "pad_token_id": hf_config.get("pad_token_id", 0),
@@ -351,6 +386,66 @@ class ZMSentenceTransformer(BaseModel):
             "rope_local_theta": local_rope.get(
                 "rope_theta", hf_config.get("rope_local_base_freq", 10000.0)
             ),
+        }
+
+    @staticmethod
+    def _embedding_gemma2_config_from_hf(hf_config):
+        text = hf_config.get("text_config", hf_config)
+        num_layers = text["num_hidden_layers"]
+        layer_types = text.get("layer_types") or [
+            "sliding_attention" if (i + 1) % 6 else "full_attention"
+            for i in range(num_layers)
+        ]
+        # transformers stores the wider global layers as per-layer overrides.
+        overrides = {int(k): v for k, v in (text.get("per_layer_config") or {}).items()}
+        geometry = {"sliding_attention": set(), "full_attention": set()}
+        for i, layer_type in enumerate(layer_types):
+            layer = {**text, **overrides.get(i, {})}
+            geometry[layer_type].add((layer["head_dim"], layer["num_key_value_heads"]))
+        for layer_type, found in geometry.items():
+            if len(found) > 1:
+                raise ValueError(
+                    f"{layer_type} layers must share one head_dim and "
+                    f"num_key_value_heads, got {sorted(found)}"
+                )
+        base = (text["head_dim"], text["num_key_value_heads"])
+        head_dim, num_kv_heads = next(iter(geometry["sliding_attention"]), base)
+        global_head_dim, num_global_kv_heads = next(
+            iter(geometry["full_attention"]), base
+        )
+        rope = text.get("rope_parameters") or {}
+        thetas = {}
+        for layer_type, default in (
+            ("full_attention", 1000000.0),
+            ("sliding_attention", 10000.0),
+        ):
+            spec = rope.get(layer_type) or {}
+            if spec.get("rope_type", "default") != "default":
+                raise ValueError(f"Unsupported EmbeddingGemma 2 rope: {spec}")
+            thetas[layer_type] = spec.get("rope_theta", default)
+        return {
+            "backbone_type": "embedding_gemma2",
+            "vocab_size": text["vocab_size"],
+            "embed_dim": text["hidden_size"],
+            "mlp_dim": text["intermediate_size"],
+            "num_layers": num_layers,
+            "num_heads": text["num_attention_heads"],
+            "num_kv_heads": num_kv_heads,
+            "num_global_kv_heads": num_global_kv_heads,
+            "head_dim": head_dim,
+            "global_head_dim": global_head_dim,
+            "hidden_size_per_layer_input": text["hidden_size_per_layer_input"],
+            "embedding_dim": text["embedding_dim"],
+            "sliding_window": text["sliding_window"],
+            "layer_types": list(layer_types),
+            "rope_theta": thetas["full_attention"],
+            "rope_local_theta": thetas["sliding_attention"],
+            "hidden_act": text.get("hidden_activation", "gelu_pytorch_tanh"),
+            "layer_norm_eps": text.get("rms_norm_eps", 1e-6),
+            "pad_token_id": text.get("pad_token_id", 0),
+            "max_position_embeddings": text["max_position_embeddings"],
+            # Sentence Transformers' limit when the repo does not declare its own.
+            "max_seq_len": text["max_position_embeddings"],
         }
 
     @classmethod
@@ -456,7 +551,7 @@ class ZMSentenceTransformer(BaseModel):
             )
             with open(path, "r") as f:
                 sbert = json.load(f)
-            if "max_seq_length" in sbert:
+            if sbert.get("max_seq_length") is not None:
                 out["max_seq_len"] = int(sbert["max_seq_length"])
         except EntryNotFoundError:
             pass
@@ -475,30 +570,22 @@ class ZMSentenceTransformer(BaseModel):
             raise ValueError(
                 f"{hf_id} has no modules.json; it is not a Sentence Transformers checkpoint"
             )
-        types = [mod.get("type") for mod in modules]
-        allowed = [
-            "sentence_transformers.models.Transformer",
-            "sentence_transformers.models.Pooling",
-        ]
-        dense_type = "sentence_transformers.models.Dense"
-        normalize_type = "sentence_transformers.models.Normalize"
-        num_dense = types.count(dense_type)
+        types = [MODULE_TYPES.get(mod.get("type")) for mod in modules]
+        num_dense = types.count("Dense")
         if (
-            types[:2] != allowed
+            types[:2] != ["Transformer", "Pooling"]
             or num_dense > 2
             or types[2:]
-            not in (
-                [dense_type] * num_dense,
-                [dense_type] * num_dense + [normalize_type],
-            )
+            not in (["Dense"] * num_dense, ["Dense"] * num_dense + ["Normalize"])
         ):
             raise ValueError(
-                f"Unsupported Sentence Transformers module recipe in {hf_id}: {types}"
+                f"Unsupported Sentence Transformers module recipe in {hf_id}: "
+                f"{[mod.get('type') for mod in modules]}"
             )
         out["pooling"] = cls._pooling_from_module_dir(
             hf_id, modules[1].get("path"), token=token, revision=revision
         )
-        out["normalize_embeddings"] = types[-1] == normalize_type
+        out["normalize_embeddings"] = types[-1] == "Normalize"
         dense_paths = [mod.get("path") for mod in modules[2 : 2 + num_dense]]
         if dense_paths:
             denses = [
@@ -537,19 +624,24 @@ class ZMSentenceTransformer(BaseModel):
         path = hf_hub_download(hf_id, filename, token=token, revision=revision)
         with open(path, "r") as f:
             cfg = json.load(f)
-        flags = {
-            "cls": cfg.get("pooling_mode_cls_token", False),
-            "mean": cfg.get("pooling_mode_mean_tokens", False),
-            "max": cfg.get("pooling_mode_max_tokens", False),
-        }
-        unsupported = (
-            cfg.get("pooling_mode_mean_sqrt_len_tokens")
-            or cfg.get("pooling_mode_weightedmean_tokens")
-            or cfg.get("pooling_mode_lasttoken")
+        if "pooling_mode" in cfg:  # sentence-transformers >= 5.4
+            modes = cfg["pooling_mode"]
+            selected = [modes] if isinstance(modes, str) else list(modes)
+        else:
+            flags = {
+                "cls": "pooling_mode_cls_token",
+                "mean": "pooling_mode_mean_tokens",
+                "max": "pooling_mode_max_tokens",
+                "mean_sqrt_len_tokens": "pooling_mode_mean_sqrt_len_tokens",
+                "weightedmean": "pooling_mode_weightedmean_tokens",
+                "lasttoken": "pooling_mode_lasttoken",
+            }
+            selected = [name for name, flag in flags.items() if cfg.get(flag)]
+        if (
+            len(selected) != 1
+            or selected[0] not in ("cls", "mean", "max")
             or cfg.get("include_prompt") is False
-        )
-        selected = [name for name, enabled in flags.items() if enabled]
-        if unsupported or len(selected) != 1:
+        ):
             raise ValueError(f"Unsupported Sentence Transformers pooling config: {cfg}")
         return selected[0]
 
