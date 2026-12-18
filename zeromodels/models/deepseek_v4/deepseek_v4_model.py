@@ -501,7 +501,10 @@ class DeepseekV4TextGenerate(DeepseekV4Model, BaseGeneration):
         position_ids = ops.broadcast_to(ops.arange(seq), (batch, seq))
         cos, sin = self.rope_tables_main(position_ids)
         cos_c, sin_c = self.rope_tables_compress(position_ids)
-        sliding_mask = self.sliding_causal_mask(seq, padding_mask)
+        # One mask per prompt: the layers append each prompt's own entry mask.
+        sliding_mask = ops.broadcast_to(
+            self.sliding_causal_mask(seq, padding_mask), (batch, 1, seq, seq)
+        )
         caches = []
         for layer in self.decoder_layers:
             streams, pieces = layer(
@@ -568,6 +571,8 @@ class DeepseekV4TextGenerate(DeepseekV4Model, BaseGeneration):
         width = int(raw_kv.shape[-1])
         hd = compressor.head_dim
         threshold = (pos + 1) // rate
+        if int(raw_kv.shape[1]) < rate:
+            return entries, threshold  # the whole output is shorter than a window
         closed = ops.equal((pos + 1) % rate, 0)
         w = ops.maximum(threshold - 1, 0)
         start = ops.maximum(pos + 1 - rate, 0)
@@ -581,7 +586,8 @@ class DeepseekV4TextGenerate(DeepseekV4Model, BaseGeneration):
         if compressor.two_series:
             start2 = ops.maximum(pos + 1 - 2 * rate, 0)
             p_kv = ops.slice(raw_kv, (0, start2, 0), (batch, rate, width))[..., :hd]
-            p_gate = ops.slice(raw_gate, (0, start2, 0), (batch, rate, width))[..., :hd]
+            p_gate = ops.slice(raw_gate, (0, start2, 0), (batch, rate, width))
+            p_gate = (p_gate + compressor.position_bias)[..., :hd]
             has_prior = ops.cast(w > 0, p_kv.dtype)
             prior_kv = p_kv * has_prior
             prior_gate = ops.where(w > 0, p_gate, MASK_NEG)
@@ -603,9 +609,8 @@ class DeepseekV4TextGenerate(DeepseekV4Model, BaseGeneration):
         raw_keep = ops.logical_and(
             key_idx <= pos, (pos - key_idx) < self.sliding_window
         )
-        raw_mask = ops.cast(ops.where(raw_keep, 0.0, MASK_NEG), "float32")[
-            None, None, None, :
-        ]
+        raw_mask = ops.cast(ops.where(raw_keep, 0.0, MASK_NEG), "float32")
+        raw_mask = ops.broadcast_to(raw_mask, (batch, 1, 1, max_len))
         input_ids = ops.cast(token_ids, "int32")
         h = self.token_embedding(input_ids)
         streams = ops.repeat(h[:, :, None, :], self.hc_mult, axis=2)
