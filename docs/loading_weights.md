@@ -193,9 +193,11 @@ model = Qwen3TextGenerate.from_weights(
 
 It works for both conversion paths. Way 1 has nothing to cache beyond the downloaded file.
 
-The cache key includes the source identity, the backend and dtype, and the quantization
-recipe to separate differently configured models. For an `hf:` id the source identity is
-the resolved **commit SHA**, so a repo that moves invalidates the entry. A metadata
+The cache key includes the source identity, the backend and dtype, the quantization
+recipe and `skip_mismatch` to separate differently configured models. For an `hf:` or
+`org/repo` id the source identity is the resolved **commit SHA**, so a repo that moves
+invalidates the entry. When the commit can't be found (offline, and the repo was never
+downloaded) the model loads from source and isn't cached. A metadata
 fingerprint detects stale or accidentally damaged entries; it is stored in the cache and is
 not a signature or tamper-resistance mechanism.
 

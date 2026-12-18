@@ -323,3 +323,87 @@ def test_quantized_transfer_skips_no_float_for_lazy_towers():
     assert took_no_float is False
     assert getattr(tower, "_quantization_config", None) is None
     assert isinstance(tower.blocks[0].q, layers.Dense)
+
+
+@pytest.mark.parametrize(
+    "module, cls_name, repo, variant",
+    [
+        *(
+            ("vgg", "VGGImageClassify", f"timm/vgg{n}{bn}.tv_in1k", f"vgg{n}{bn}")
+            for n in (11, 13, 16, 19)
+            for bn in ("", "_bn")
+        ),
+        *(
+            ("pit", "PiTImageClassify", f"timm/pit_{s}{d}_224.in1k", f"pit_{s}{d}")
+            for s in ("xs", "ti", "s", "b")
+            for d in ("", "_distilled")
+        ),
+    ],
+)
+def test_timm_repo_picks_the_most_specific_variant(
+    module, cls_name, repo, variant, monkeypatch
+):
+    import importlib
+
+    cls = getattr(importlib.import_module(f"zeromodels.models.{module}"), cls_name)
+    picked = []
+    monkeypatch.setattr(
+        cls,
+        "from_variant",
+        classmethod(lambda c, v, **kwargs: picked.append(v)),
+    )
+    cls.from_hf(repo, load_weights=False)
+    assert picked == [variant]
+
+
+class _Model:
+    __module__ = "test_models"
+    __qualname__ = "Model"
+
+
+def _fake_hub(monkeypatch, sha):
+    """The Hub answers with commit ``sha``, or is unreachable when it is ``None``."""
+    import huggingface_hub
+
+    class _Api:
+        def model_info(self, repo_id, **kwargs):
+            if sha is None:
+                raise OSError("offline")
+            return type("Info", (), {"sha": sha})()
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", _Api)
+    monkeypatch.setattr(huggingface_hub, "try_to_load_from_cache", lambda *a: None)
+
+
+def test_cache_key_includes_skip_mismatch(monkeypatch):
+    _fake_hub(monkeypatch, "a")
+    strict = converted_cache.cache_dir(_Model, "hf:org/model", None, None, {})
+    skipping = converted_cache.cache_dir(
+        _Model, "hf:org/model", None, None, {}, skip_mismatch=True
+    )
+    assert strict != skipping
+
+
+@pytest.mark.parametrize("identifier", ["hf:org/model", "zeromodels/model"])
+def test_cache_key_follows_the_hub_commit(identifier, monkeypatch):
+    _fake_hub(monkeypatch, "a")
+    first = converted_cache.cache_dir(_Model, identifier, None, None, {})
+    _fake_hub(monkeypatch, "b")
+    second = converted_cache.cache_dir(_Model, identifier, None, None, {})
+    assert first != second
+    # No commit, no entry: it could hold any revision.
+    _fake_hub(monkeypatch, None)
+    assert converted_cache.cache_dir(_Model, identifier, None, None, {}) is None
+
+
+def test_converted_cache_keeps_repo_generate_args(tmp_path):
+    model = _CacheToy()
+    model.generate_args = {"max_new_tokens": 7, "suppress_tokens": [1, 2]}
+    converted_cache.save_converted(model, str(tmp_path), None)
+    restored = converted_cache.load_converted(str(tmp_path), None, None)
+    assert dict(restored.generate_args) == model.generate_args
+
+    plain = _CacheToy()
+    converted_cache.save_converted(plain, str(tmp_path / "plain"), None)
+    restored = converted_cache.load_converted(str(tmp_path / "plain"), None, None)
+    assert "generate_args" not in vars(restored)
