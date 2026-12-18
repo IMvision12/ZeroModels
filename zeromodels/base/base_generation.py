@@ -43,8 +43,9 @@ class BaseGeneration:
       (logits, cache)`` -- one decode step that reads/writes the cache at the given
       index. ``key_padding`` is optional and passed only by the padding-aware path.
 
-    Ragged (padded) batches: a mixed-length batch is generated correctly either way.
-    By default (``SUPPORTS_PADDED_DECODE = False``) ``generate`` **buckets** the batch
+    Ragged (padded) batches: a mixed-length batch, padded on the left or the right,
+    generates what each prompt generates alone. Each prompt's real tokens are the ones
+    its ``attention_mask`` marks. By default (``SUPPORTS_PADDED_DECODE = False``) ``generate`` **buckets** the batch
     by real length and runs each equal-length group unpadded. A model that opts in with
     ``SUPPORTS_PADDED_DECODE = True`` is instead handed a **left-aligned** prompt (pads
     moved to the front, all rows' last real token flush at the right edge) and runs the

@@ -1,4 +1,5 @@
-"""Text generation with a cache matches the full forward pass, at any output length."""
+"""Text generation with a cache matches the full forward pass, at any output length,
+and a padded batch generates what each prompt generates alone."""
 
 import keras
 import numpy as np
@@ -76,6 +77,32 @@ def test_short_generation_matches_forward(name):
     model = _build(name)
     for batch, prompt_len, total in ((1, 1, 3), (2, 5, 12)):
         _check(model, batch, prompt_len, total)
+
+
+@pytest.mark.parametrize("name", TEXT_GENERATORS)
+def test_padded_batch_matches_single_prompts(name):
+    model = _build(name)
+    # Three lengths, two prompts sharing one.
+    prompts = [[5, 8, 9, 11, 12, 13, 14], [6, 7], [20, 21, 22, 23], [30, 31, 32, 33]]
+    alone = [
+        ops.convert_to_numpy(
+            model.generate(np.array([p], "int32"), max_new_tokens=4, eos_token_id=-1)
+        )[0]
+        for p in prompts
+    ]
+    width = max(map(len, prompts))
+    for side in ("right", "left"):
+        ids = np.zeros((len(prompts), width), "int32")
+        mask = np.zeros_like(ids)
+        for i, p in enumerate(prompts):
+            span = slice(width - len(p), width) if side == "left" else slice(len(p))
+            ids[i, span], mask[i, span] = p, 1
+        out = model.generate(
+            ids, attention_mask=mask, max_new_tokens=4, eos_token_id=-1
+        )
+        np.testing.assert_array_equal(
+            ops.convert_to_numpy(out), np.stack(alone), err_msg=f"{side} padding"
+        )
 
 
 @pytest.mark.parametrize("attention", _V4_ATTENTION)
