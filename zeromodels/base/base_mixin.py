@@ -299,8 +299,10 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
                 ``$ZEROMODELS_HOME/converted`` on first load, and on later
                 identical calls rebuild straight from that cache, skipping the
                 download **and** the re-conversion. The cache stores weights-only
-                + a rebuild recipe. Cache keys include the Hub commit SHA,
-                converter/cache layout, backend/dtype and quantization recipe.
+                + a rebuild recipe. Cache keys include the Hub commit SHA (of an
+                ``hf:`` or ``org/repo`` id), ``skip_mismatch``, the converter/cache
+                layout, backend/dtype and quantization recipe; a repo whose commit
+                cannot be found (offline, never downloaded) is not cached.
                 Applies to models loaded as float (a built functional graph can't
                 be re-quantized from a serialized skeleton, so quantized loads are
                 not cached); a cache miss / failure silently falls back to the
@@ -335,9 +337,11 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
 
             if converted_cache.cache_supported(cls, quantization):
                 cache_directory = converted_cache.cache_dir(
-                    cls, identifier, quantization, load_dtype, kwargs
+                    cls, identifier, quantization, load_dtype, kwargs, skip_mismatch
                 )
-                if converted_cache.is_cached(cache_directory):
+                if cache_directory is not None and converted_cache.is_cached(
+                    cache_directory
+                ):
                     with base_attention.use_attn_implementation(resolved_attn):
                         cached = converted_cache.try_load_converted(
                             cache_directory, quantization, load_dtype
@@ -980,10 +984,13 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
             configs = cls.timm_model_configs() or {}
             if variant is None:
                 stem = hf_id.split("/")[-1].replace(".", "_")
-                for candidate in configs:
-                    if stem == candidate or stem.startswith(candidate + "_"):
-                        variant = candidate
-                        break
+                matches = [
+                    candidate
+                    for candidate in configs
+                    if stem == candidate or stem.startswith(candidate + "_")
+                ]
+                # The longest name is the most specific: vgg11_bn over vgg11.
+                variant = max(matches, key=len, default=None)
                 if variant is None:
                     raise ValueError(
                         f"Cannot infer zeromodels variant from hf_id "

@@ -48,39 +48,40 @@ def quant_id(quantization):
 def _source_identity(identifier):
     """Return the immutable source identity used in a converted-cache key.
 
-    A moving Hub branch such as ``main`` is resolved to its commit SHA.  A
-    transient Hub failure does not make loading impossible: the unresolved
-    identity simply cannot collide with a cache created for a known revision.
+    A Hub repo (an ``hf:`` id, or a zeromodels ``org/repo`` id) is resolved from its
+    moving branch to its commit SHA, so an updated repo gets a new cache entry. When
+    the commit cannot be found the revision is ``"unresolved"`` and nothing is cached.
     """
-    if not identifier.startswith("hf:"):
+    if identifier.startswith("hf:"):
+        kind, repo_id, probe = "hf", identifier[len("hf:") :], "config.json"
+    elif "/" in identifier:
+        kind, repo_id, probe = "hub", identifier.rstrip("/"), "zm_config.json"
+    else:
         return {"kind": "release", "identifier": identifier}
 
-    repo_id = identifier[len("hf:") :]
     try:
         from huggingface_hub import HfApi
 
         info = HfApi().model_info(repo_id, timeout=5, token=os.environ.get("HF_TOKEN"))
-        return {"kind": "hf", "repo": repo_id, "revision": info.sha}
+        return {"kind": kind, "repo": repo_id, "revision": info.sha}
     except Exception:
         # An offline user can still safely reuse the immutable snapshot already
         # selected by Hugging Face's local cache.
         try:
             from huggingface_hub import try_to_load_from_cache
 
-            config_path = try_to_load_from_cache(repo_id, "config.json")
+            config_path = try_to_load_from_cache(repo_id, probe)
             if isinstance(config_path, str):
                 parts = os.path.normpath(config_path).split(os.sep)
                 snapshot_index = parts.index("snapshots")
                 return {
-                    "kind": "hf",
+                    "kind": kind,
                     "repo": repo_id,
                     "revision": parts[snapshot_index + 1],
                 }
         except (ImportError, OSError, ValueError):
             pass
-        # Do not reuse a known-revision cache when we could not determine the
-        # source. This keeps an unavailable source correct rather than stale.
-        return {"kind": "hf", "repo": repo_id, "revision": "unresolved"}
+        return {"kind": kind, "repo": repo_id, "revision": "unresolved"}
 
 
 def _json_hash(value):
@@ -88,29 +89,42 @@ def _json_hash(value):
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def cache_dir(cls, identifier, quantization, load_dtype, kwargs):
-    """Deterministic per-config cache directory for one converted model.
+def cache_dir(cls, identifier, quantization, load_dtype, kwargs, skip_mismatch=False):
+    """Deterministic per-config cache directory for one converted model, or ``None``.
 
     Keyed on the model class, immutable source revision, converter/cache layout,
-    quantization recipe, backend/dtype and architecture arguments. Excludes
+    quantization recipe, backend/dtype, architecture arguments and ``skip_mismatch``
+    (a skipping load may hold weights left at their initial values). Excludes
     ``attn_implementation``, which is reapplied at build and does not change the
-    stored weights.
+    stored weights. Returns ``None`` for a Hub repo whose commit could not be found:
+    an entry for it could hold any revision.
     """
+    source = _source_identity(identifier)
+    if source.get("revision") == "unresolved":
+        return None
     payload = {
         "cache_format": CACHE_FORMAT_VERSION,
         "cache_layout": CACHE_LAYOUT_VERSION,
         "converter": CONVERTER_VERSION,
         "quantizer": QUANTIZATION_FORMAT_VERSION,
         "class": f"{cls.__module__}.{cls.__qualname__}",
-        "source": _source_identity(identifier),
+        "source": source,
         "quantization": quant_id(quantization),
         "load_dtype": load_dtype,
         "backend": keras.backend.backend(),
         "kwargs": {k: kwargs[k] for k in sorted(kwargs)},
     }
+    if skip_mismatch:
+        payload["skip_mismatch"] = True
     digest = _json_hash(payload)[:16]
     safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", identifier)
     return os.path.join(cache_root(), f"{safe_id}.{digest}")
+
+
+def _jsonable_or_none(value):
+    if value is None:
+        return None
+    return json.loads(json.dumps(value, default=str))
 
 
 def is_cached(directory):
@@ -203,6 +217,9 @@ def save_converted(model, directory, quantization, load_dtype=None):
         "shapes": [list(w.shape) for w in weights],
         "count": len(weights),
         "shards": shards,
+        # Default generation settings a repo attached to the instance (zm_config);
+        # a class's own defaults come back with the class.
+        "generate_args": _jsonable_or_none(vars(model).get("generate_args")),
     }
     with open(os.path.join(directory, "meta.json"), "w") as f:
         json.dump(meta, f)
@@ -283,6 +300,8 @@ def load_converted(directory, quantization, load_dtype):
             w.assign(state[f"{i:06d}"])
     finally:
         state.close()
+    if meta.get("generate_args") is not None:
+        model.generate_args = meta["generate_args"]
     return model
 
 
