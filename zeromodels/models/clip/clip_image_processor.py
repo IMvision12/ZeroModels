@@ -166,45 +166,8 @@ class CLIPImageProcessor(BaseImageProcessor):
         return np.asarray(pil)
 
     def _center_crop(self, image: Any) -> Any:
-        shape = ops.shape(image)
-        height, width = shape[0], shape[1]
-        target_size = self.image_resolution
-
-        y_start = (height - target_size) // 2
-        x_start = (width - target_size) // 2
-        y_end = y_start + target_size
-        x_end = x_start + target_size
-
-        can_crop = ops.logical_and(
-            ops.logical_and(y_start >= 0, x_start >= 0),
-            ops.logical_and(y_end <= height, x_end <= width),
-        )
-
-        simple_cropped = ops.slice(
-            image, [y_start, x_start, 0], [target_size, target_size, 3]
-        )
-
-        new_height = ops.maximum(target_size, height)
-        new_width = ops.maximum(target_size, width)
-
-        pad_top = (new_height - height) // 2
-        pad_bottom = new_height - height - pad_top
-        pad_left = (new_width - width) // 2
-        pad_right = new_width - width - pad_left
-
-        paddings = [(pad_top, pad_bottom), (pad_left, pad_right), (0, 0)]
-
-        padded_image = ops.pad(image, paddings, constant_values=0)
-        crop_y_start = (new_height - target_size) // 2
-        crop_x_start = (new_width - target_size) // 2
-
-        padded_cropped = ops.slice(
-            padded_image,
-            [crop_y_start, crop_x_start, 0],
-            [target_size, target_size, 3],
-        )
-
-        return ops.where(can_crop, simple_cropped, padded_cropped)
+        size = (self.image_resolution, self.image_resolution)
+        return BaseImageProcessor.center_crop(image, size, data_format="channels_last")
 
     def process_path(self, image_path: str) -> Any:
         # One implementation for every input type: a second copy here is what

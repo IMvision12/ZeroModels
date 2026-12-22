@@ -242,6 +242,16 @@ class BaseDiffusion:
             t_start = self.steps_before(denoising_start, timesteps)
         else:
             t_start = max(n - min(int(n * strength), n), 0)
+        if t_start >= n:
+            setting = (
+                f"strength={strength}"
+                if denoising_start is None
+                else f"denoising_start={denoising_start}"
+            )
+            raise ValueError(
+                f"{setting} leaves no timesteps to run (the schedule has {n}). Raise "
+                f"`strength` or `num_inference_steps`, or lower `denoising_start`."
+            )
         return timesteps[t_start:], t_start
 
     def prepare_image_latents(self, image, latents, timestep, seed=None):

@@ -105,19 +105,12 @@ def zeros_init():
 
 
 def shape_count_mismatch(keras_weight: Any, torch_weight: Any) -> bool:
-    """True if element counts differ (beyond the benign scalar/size-1 cases)."""
+    """True if element counts differ, including a one-element weight (the bias of a
+    one-class head) against a longer one."""
     keras_size = int(np.prod(keras_weight.shape))
     torch_shape = getattr(torch_weight, "shape", None) or np.shape(torch_weight)
     torch_size = int(np.prod(torch_shape))
-    if keras_size == torch_size:
-        return False
-    if (
-        (keras_size == 0 and torch_size == 1)
-        or (keras_size == 1 and torch_size > 1)
-        or (torch_size == 1 and keras_size > 1)
-    ):
-        return False
-    return True
+    return keras_size != torch_size
 
 
 class WeightType(Enum):

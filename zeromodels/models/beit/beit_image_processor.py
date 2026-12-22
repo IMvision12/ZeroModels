@@ -1,6 +1,7 @@
 from typing import Dict, List, Optional, Tuple, Union
 
 import keras
+import numpy as np
 from keras import ops
 from PIL import Image
 
@@ -169,14 +170,21 @@ class BeitImageProcessor(BaseImageProcessor):
         return image
 
     def center_crop(self, image):
-        crop_h, crop_w = self.crop_size["height"], self.crop_size["width"]
-        if get_data_format(self.data_format) == "channels_first":
-            h, w = image.shape[2], image.shape[3]
-            top, left = (h - crop_h) // 2, (w - crop_w) // 2
-            return image[:, :, top : top + crop_h, left : left + crop_w]
-        h, w = image.shape[1], image.shape[2]
-        top, left = (h - crop_h) // 2, (w - crop_w) // 2
-        return image[:, top : top + crop_h, left : left + crop_w, :]
+        data_format = get_data_format(self.data_format)
+        size = (self.crop_size["height"], self.crop_size["width"])
+        cropped = BaseImageProcessor.center_crop(image, size, data_format)
+        if not self.do_normalize:
+            return cropped
+        # Pixels are already normalized here, so the padding of an image smaller
+        # than the crop is normalized black, not zero.
+        inside = BaseImageProcessor.center_crop(ops.ones_like(image), size, data_format)
+        black = -np.array(self.image_mean, "float32") / np.array(
+            self.image_std, "float32"
+        )
+        shape = (1, 3, 1, 1) if data_format == "channels_first" else (1, 1, 1, 3)
+        return ops.where(
+            inside > 0, cropped, ops.reshape(ops.convert_to_tensor(black), shape)
+        )
 
     def post_process_semantic_segmentation(self, outputs, target_sizes=None):
         return beit_post_process_semantic_segmentation(outputs, target_sizes)
