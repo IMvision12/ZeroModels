@@ -91,35 +91,8 @@ class DinoImageProcessor(BaseImageProcessor):
         return np.asarray(pil)
 
     def center_crop(self, image: Any) -> Any:
-        shape = ops.shape(image)
-        height, width = shape[0], shape[1]
-        target = self.image_resolution
-        y_start = (height - target) // 2
-        x_start = (width - target) // 2
-        can_crop = ops.logical_and(
-            ops.logical_and(y_start >= 0, x_start >= 0),
-            ops.logical_and(y_start + target <= height, x_start + target <= width),
-        )
-        simple = ops.slice(image, [y_start, x_start, 0], [target, target, 3])
-
-        new_h = ops.maximum(target, height)
-        new_w = ops.maximum(target, width)
-        pad_top = (new_h - height) // 2
-        pad_left = (new_w - width) // 2
-        padded = ops.pad(
-            image,
-            [
-                (pad_top, new_h - height - pad_top),
-                (pad_left, new_w - width - pad_left),
-                (0, 0),
-            ],
-        )
-        padded = ops.slice(
-            padded,
-            [(new_h - target) // 2, (new_w - target) // 2, 0],
-            [target, target, 3],
-        )
-        return ops.where(can_crop, simple, padded)
+        size = (self.image_resolution, self.image_resolution)
+        return BaseImageProcessor.center_crop(image, size, data_format="channels_last")
 
     def preprocess(self, image: Any) -> Any:
         # Resize first on the raw uint8 image (the reference interpolates before

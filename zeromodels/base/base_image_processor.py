@@ -160,10 +160,11 @@ class BaseImageProcessor(PreprocessorMixin):
                 data_format="channels_last",
             )
         if self.do_center_crop:
-            height, width = image.shape[1], image.shape[2]
-            crop_h, crop_w = self.crop_size["height"], self.crop_size["width"]
-            top, left = (height - crop_h) // 2, (width - crop_w) // 2
-            image = image[:, top : top + crop_h, left : left + crop_w, :]
+            image = BaseImageProcessor.center_crop(
+                image,
+                (self.crop_size["height"], self.crop_size["width"]),
+                data_format="channels_last",
+            )
         if self.do_rescale:
             image = image * self.rescale_factor
         if self.do_normalize:

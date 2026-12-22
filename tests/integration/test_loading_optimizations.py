@@ -407,3 +407,51 @@ def test_converted_cache_keeps_repo_generate_args(tmp_path):
     converted_cache.save_converted(plain, str(tmp_path / "plain"), None)
     restored = converted_cache.load_converted(str(tmp_path / "plain"), None, None)
     assert "generate_args" not in vars(restored)
+
+
+@pytest.mark.parametrize("units, source", [(1, 1000), (2, 1000), (10, 1)])
+def test_skip_mismatch_skips_a_new_head_of_any_size(units, source):
+    from zeromodels.conversion.weight_transfer_util import (
+        skip_mismatched_weights,
+        transfer_weights,
+    )
+
+    head = layers.Dense(units, name="head")
+    head.build((None, 8))
+    before = [ops.convert_to_numpy(w) for w in head.weights]
+    checkpoint = {
+        "kernel": np.ones((source, 8), "float32"),
+        "bias": np.ones((source,), "float32"),
+    }
+    with skip_mismatched_weights() as skipped:
+        for w in head.weights:
+            transfer_weights(w.name, w, checkpoint[w.name])
+    assert skipped == ["kernel", "bias"]
+    for w, old in zip(head.weights, before):
+        np.testing.assert_array_equal(ops.convert_to_numpy(w), old)
+
+    with pytest.raises(Exception):
+        transfer_weights("bias", head.bias, checkpoint["bias"])
+
+
+def test_image_to_image_refuses_a_strength_without_steps():
+    from tests.base.model_test_registry import MODEL_TEST_CONFIGS, import_model_class
+
+    config = MODEL_TEST_CONFIGS["ZMDiffusion_stable_diffusion"]
+    model = import_model_class(config)(**config["init_kwargs"])
+
+    def run(**kwargs):
+        return model.generate(
+            np.ones((1, 16), "int32"),
+            latents=np.ones((1, 8, 8, 4), "float32"),
+            guidance_scale=1.0,
+            output_type="latent",
+            seed=0,
+            **kwargs,
+        )
+
+    with pytest.raises(ValueError, match="strength=0.01 leaves no timesteps"):
+        run(strength=0.01, num_inference_steps=50)
+    with pytest.raises(ValueError, match="denoising_start=1.0 leaves no timesteps"):
+        run(denoising_start=1.0, num_inference_steps=4)
+    assert tuple(run(strength=0.25, num_inference_steps=4).shape) == (1, 8, 8, 4)
