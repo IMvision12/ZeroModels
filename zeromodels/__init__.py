@@ -16,7 +16,7 @@ from zeromodels.auto import (
 )
 from zeromodels.version import version
 
-__version__ = "1.3.7"
+__version__ = "1.3.8"
 
 __all__ = [
     "auto",
