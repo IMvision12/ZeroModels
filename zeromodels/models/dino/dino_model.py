@@ -54,8 +54,6 @@ class DinoViTModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DinoViTConfig
     HF_MODEL_TYPE = None
 
@@ -185,8 +183,6 @@ class DinoResNetModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DinoResNetConfig
     HF_MODEL_TYPE = None
 

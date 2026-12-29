@@ -456,7 +456,6 @@ class MaskFormerModel(BaseModel):
       Segmentation](https://arxiv.org/abs/2107.06278)
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "maskformer"
 
     @classmethod
@@ -592,12 +591,7 @@ class MaskFormerUniversalSegment(BaseModel):
       Segmentation](https://arxiv.org/abs/2107.06278)
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = MaskFormerConfig
-    # Weights load by Hub repo id, e.g.
-    # from_weights("zeromodels/maskformer-swin-tiny-ade"), via zm_config.json
-    # on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "maskformer"
 
     def __init__(

@@ -168,7 +168,6 @@ class VGGModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = VGGConfig
     HUB_REPO_SIBLINGS = VGG_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -297,7 +296,6 @@ class VGGImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = VGGConfig
     HUB_REPO_SIBLINGS = VGG_HUB_SIBLINGS
     HF_MODEL_TYPE = None

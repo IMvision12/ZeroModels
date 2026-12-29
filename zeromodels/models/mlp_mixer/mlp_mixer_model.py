@@ -217,7 +217,6 @@ class MLPMixerModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MLPMixerConfig
     HUB_REPO_SIBLINGS = MLP_MIXER_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -368,7 +367,6 @@ class MLPMixerImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MLPMixerConfig
     HUB_REPO_SIBLINGS = MLP_MIXER_HUB_SIBLINGS
     HF_MODEL_TYPE = None

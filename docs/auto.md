@@ -39,10 +39,9 @@ Resolution is by `model_type` only, never by reading a stored class name, so a c
 fine-tune of the same architecture loads exactly like the official weights.
 
 !!! note
-    An `AutoZM*` needs a **repo** to read the `model_type` from, either a `zeromodels/…`
-    id or an `hf:org/repo` id. A bare release variant (`"resnet50_a1_in1k"`) has no repo to
-    inspect, so pass it to the concrete class instead
-    (`ResNetImageClassify.from_weights("resnet50_a1_in1k")`).
+    An `AutoZM*` reads the `model_type` from the repo's config. `timm` repos have none, so
+    load those with the concrete class
+    (`ResNetImageClassify.from_weights("hf:timm/resnet50.a1_in1k")`).
 
 ## Sentence Transformer models
 

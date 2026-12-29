@@ -450,7 +450,6 @@ class Owlv2VisionModel(BaseModel):
           <https://arxiv.org/abs/2306.09683>`_
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlv2"
 
     @classmethod
@@ -583,7 +582,6 @@ class Owlv2TextModel(BaseModel):
           <https://arxiv.org/abs/2306.09683>`_
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlv2"
 
     @classmethod
@@ -700,7 +698,6 @@ class Owlv2Model(BaseModel):
     - [Scaling Open-Vocabulary Object Detection](https://arxiv.org/abs/2306.09683)
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlv2"
 
     def __init__(
@@ -863,7 +860,6 @@ class Owlv2Detect(BaseModel):
     - [Scaling Open-Vocabulary Object Detection](https://arxiv.org/abs/2306.09683)
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = Owlv2Config
     HF_MODEL_TYPE = "owlv2"
 

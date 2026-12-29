@@ -6,6 +6,7 @@ import os
 import sys
 import urllib.request
 import warnings
+from contextvars import ContextVar
 from typing import NamedTuple, Optional
 
 import keras
@@ -16,14 +17,19 @@ from zeromodels.conversion.file_downloader import (
     download_weights,
     is_huggingface_url,
 )
+from zeromodels.conversion.hf_config import flat_rope_config
 from zeromodels.conversion.hf_download_utils import (
-    download_hf_state_dict,
+    open_hf_checkpoint,
+    snapshot_commit,
+    stream_scope,
 )
 from zeromodels.conversion.weight_transfer_util import (
     skip_mismatched_weights,
 )
+from zeromodels.conversion.zeroload import Checkpoint, build_and_load
 
 _HF_PREFIX = "hf:"
+_ready_file = ContextVar("ready_file", default=None)
 
 
 class CheckpointSource(NamedTuple):
@@ -52,6 +58,18 @@ _load_from_checkpoint_source`):
     module: Optional[str] = None
     build_kwargs: Optional[dict] = None
     match: str = "suffix"
+
+
+def _hf_repo(cls, identifier):
+    """``org/repo`` for ``"hf:org/repo"``, and ``None`` for a plain ``"org/repo"``."""
+    repo = identifier.removeprefix(_HF_PREFIX)
+    if "/" not in repo:
+        raise ValueError(
+            f"{cls.__name__}.from_weights({identifier!r}): {repo!r} is not a Hugging "
+            f"Face repo id. Use 'zeromodels/<name>' for weights in Keras format, or "
+            f"'hf:<org>/<repo>' for any other repo, which is converted while it loads."
+        )
+    return None if repo == identifier else repo
 
 
 def warn_skipped(skipped):
@@ -129,6 +147,17 @@ def build_dtype_scope(dtype):
 
 
 @contextlib.contextmanager
+def ready_file_scope(wanted):
+    """Whether ``hf:`` weights loaded inside the block use a ready file. See
+    :meth:`WeightLoadingMixin.from_weights`."""
+    token = _ready_file.set(wanted)
+    try:
+        yield
+    finally:
+        _ready_file.reset(token)
+
+
+@contextlib.contextmanager
 def inference_scope():
     """Disable autograd on the torch backend (a no-op on JAX / TensorFlow).
 
@@ -192,8 +221,6 @@ class WeightLoadingMixin:
         m = OwlViTDetect(OwlViTConfig())  # build from a config, random weights
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = None
     # Typed BaseConfig subclass for this model (set by models that ship one).
     # When present, a repo's flat zm_config.json is parsed through it, the model
@@ -239,22 +266,22 @@ class WeightLoadingMixin:
         attn_implementation=None,
         quantization=None,
         load_dtype=None,
-        cache_converted=False,
+        stream=None,
+        ready_file=None,
         **kwargs,
     ):
         """Build a model and (optionally) load pretrained weights.
 
         Args:
-            identifier: One of two forms:
+            identifier: A Hugging Face repo, in one of two forms:
 
-                * a zeromodels variant string (e.g. ``"resnet50_a1_in1k"``)
-                  resolves against ``cls.BASE_MODEL_CONFIG`` /
-                  ``cls.BASE_WEIGHT_CONFIG``.
-                * ``"hf:<org>/<repo>"``: pulls config and weights from
-                  the model Hub. Dispatches to :meth:`from_hf`, which
-                  handles both transformers-style repos (CLIP, SigLIP,
-                  DETR, …) and timm-style repos
-                  (``hf:timm/resnet50.a1_in1k``).
+                * ``"zeromodels/<name>"``: weights in Keras format, loaded as
+                  they are by :meth:`from_hub_repo`. Any repo with a
+                  ``zm_config.json`` works.
+                * ``"hf:<org>/<repo>"``: the original weights, converted while
+                  they are read by :meth:`from_hf`. Both transformers-style
+                  repos (Llama, CLIP, DETR, …) and timm-style repos
+                  (``hf:timm/resnet50.a1_in1k``) work.
 
             load_weights: If ``False``, only the architecture is built
                 (random init). For ``hf:`` ids, ``config.json`` is still
@@ -264,9 +291,7 @@ class WeightLoadingMixin:
                 load and left at their default initialization. Useful for
                 fine-tuning: pass ``num_classes=N, skip_mismatch=True`` to
                 swap in a new classifier head while loading the rest of the
-                backbone. Applied on both the repo-id ``zm_config.json`` load
-                path and the ``hf:`` / variant converter transfer path
-                (mismatched targets left at init).
+                backbone. Works for both forms of ``identifier``.
             attn_implementation: ``"sdpa"`` (portable manual math, the default
                 of most layers), ``"fused"`` (``keras.ops.dot_product_attention``
                 with the backend's own kernel selection: torch's flash /
@@ -285,8 +310,8 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
                 recorded ``weight_dtype`` (from a zeromodels Hub repo's
                 ``zm_config.json`` -- the checkpoint's real precision), then to
                 ``cls.default_load_dtype`` (fp32 for most models, bf16 for families
-                that ship bf16 weights such as GPT-OSS) for the ``hf:`` / variant
-                paths and repos predating ``weight_dtype``. Or pass a dtype string
+                that ship bf16 weights such as GPT-OSS) for ``hf:`` ids and for
+                repos predating ``weight_dtype``. Or pass a dtype string
                 such as ``"bfloat16"`` / ``"float16"`` / ``"float32"``. Builds the
                 device model under that global dtype policy, so a bf16 checkpoint
                 loads at its native ~2 bytes/param instead of being upcast to fp32
@@ -294,22 +319,27 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
                 checkpoint is cast to it on assign. Pass ``"float32"`` to force fp32
                 on a bf16 model. Independent of ``quantization``, which runs after
                 the build.
-            cache_converted: If ``True`` (opt-in), cache the fully converted
-                (and optionally quantized) model under
-                ``$ZEROMODELS_HOME/converted`` on first load, and on later
-                identical calls rebuild straight from that cache, skipping the
-                download **and** the re-conversion. The cache stores weights-only
-                + a rebuild recipe. Cache keys include the Hub commit SHA (of an
-                ``hf:`` or ``org/repo`` id), ``skip_mismatch``, the converter/cache
-                layout, backend/dtype and quantization recipe; a repo whose commit
-                cannot be found (offline, never downloaded) is not cached.
-                Applies to models loaded as float (a built functional graph can't
-                be re-quantized from a serialized skeleton, so quantized loads are
-                not cached); a cache miss / failure silently falls back to the
-                source path. Cache metadata is trusted local input and may name
-                classes for Keras to deserialize; use only a location that is not
-                writable by untrusted users. Best on a persistent disk: set
-                ``ZEROMODELS_HOME`` on ephemeral boxes.
+            stream: How an ``hf:`` id is read. ``None`` (default)
+                downloads the checkpoint to the Hugging Face cache and loads it from
+                there, so that the next load needs no download; when the disk has no
+                room for it, the weights are streamed. ``True`` always streams them:
+                they go from the Hub straight into the model, nothing is written to
+                disk, and the next load downloads them again. ``False`` never does.
+                Needs a safetensors checkpoint. Weights are converted on the way in
+                both cases, a few MB at a time. On PyTorch with a CPU model, weights
+                that a downloaded file already holds in ``load_dtype`` are not
+                copied: the model uses the file itself, which has to stay on disk.
+            ready_file: For ``hf:`` ids on JAX and TensorFlow: whether to keep the
+                converted model on disk, in ``$HF_HOME/zeromodels``, and let the model
+                use its weights from there. The first load makes the file, which takes
+                as much space as the weights of the model; later ones need seconds and
+                hardly any memory, because the weights are read when they are first
+                used. ``None`` (default) does this for models on the CPU of 100 MB and
+                more, if the file takes at most half of the free disk space and the
+                weights are not streamed. ``False`` never does, ``True`` always, also
+                on a GPU, where the weights are copied out of the file. JAX and
+                TensorFlow share the file. Another ``load_dtype`` or another version of
+                the checkpoint gets its own.
             **kwargs: Forwarded to the model constructor (or to
                 ``from_hf`` when applicable).
 
@@ -325,72 +355,45 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
                 f"{base_attention.VALID_ATTN_IMPL}, got {attn_implementation!r}"
             )
         resolved_attn = attn_implementation
+        if kwargs.pop("cache_converted", False):
+            warnings.warn(
+                "`cache_converted` has no effect any more: a checkpoint is converted "
+                "while it is read, so there is no converted copy to keep. You can "
+                "delete ~/.cache/zeromodels/converted.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        hf_id = _hf_repo(cls, identifier)
+        if ready_file and (hf_id is None or keras.backend.backend() == "torch"):
+            reason = (
+                f"{identifier!r} has weights in Keras format already"
+                if hf_id is None
+                else "PyTorch uses the checkpoint itself, if `load_dtype` is its dtype"
+            )
+            warnings.warn(f"`ready_file` has no effect: {reason}.", stacklevel=2)
 
         if load_dtype is None:
             load_dtype = cls.hub_repo_weight_dtype(identifier)
         if load_dtype is None:
             load_dtype = cls.default_load_dtype
 
-        cache_directory = None
-        if cache_converted and load_weights:
-            from zeromodels.conversion import converted_cache
-
-            if converted_cache.cache_supported(cls, quantization):
-                cache_directory = converted_cache.cache_dir(
-                    cls, identifier, quantization, load_dtype, kwargs, skip_mismatch
-                )
-                if cache_directory is not None and converted_cache.is_cached(
-                    cache_directory
-                ):
-                    with base_attention.use_attn_implementation(resolved_attn):
-                        cached = converted_cache.try_load_converted(
-                            cache_directory, quantization, load_dtype
-                        )
-                    if cached is not None:
-                        cached._attn_implementation = resolved_attn
-                        return cached
-
         with (
             base_attention.use_attn_implementation(resolved_attn),
             inference_scope(),
             build_dtype_scope(load_dtype),
+            stream_scope(stream),
+            ready_file_scope(ready_file),
         ):
-            if identifier.startswith(_HF_PREFIX):
-                hf_id = identifier[len(_HF_PREFIX) :]
-                if "/" not in hf_id:
-                    raise ValueError(
-                        f"{cls.__name__}.from_weights('hf:{hf_id}'): the 'hf:' prefix "
-                        f"expects a Hugging Face repo id of the form 'org/name' (e.g. "
-                        f"'hf:openai/clip-vit-base-patch16'), but got {hf_id!r} with no "
-                        f"'/'. If {hf_id!r} is a zeromodels release variant, drop the "
-                        f"'hf:' prefix: {cls.__name__}.from_weights({hf_id!r})."
-                    )
-                model = cls.from_hf(
-                    hf_id,
-                    load_weights=load_weights,
-                    skip_mismatch=skip_mismatch,
-                    quantization=quantization,
-                    **kwargs,
-                )
-            elif "/" in identifier:
-                model = cls.from_hub_repo(
-                    identifier,
-                    load_weights=load_weights,
-                    skip_mismatch=skip_mismatch,
-                    **kwargs,
-                )
-            else:
-                model = cls.from_variant(
-                    identifier,
-                    load_weights=load_weights,
-                    skip_mismatch=skip_mismatch,
-                    quantization=quantization,
-                    **kwargs,
-                )
-        # Quantize here only when nothing already did. A model can arrive already
-        # quantized two ways: a no-float load applied the caller's own request, or a
-        # natively-quantized repo (e.g. mxfp4 GPT-OSS) packed itself from its
-        # zm_config. In the second case the requested format is baked into the
+            load = cls.from_hub_repo if hf_id is None else cls.from_hf
+            model = load(
+                hf_id or identifier,
+                load_weights=load_weights,
+                skip_mismatch=skip_mismatch,
+                **kwargs,
+            )
+        # Quantize here only when nothing already did: a natively-quantized repo (e.g.
+        # mxfp4 GPT-OSS) packed itself from its zm_config. Its format is baked into the
         # weights and cannot be re-quantized on load, so a caller asking for a
         # different format is refused rather than silently handed the repo's format.
         if quantization is not None:
@@ -422,70 +425,30 @@ QuantizationConfig` / scheme). When set, the model is quantized weight-only:
                         f"this model and quantize_model(..., {requested!r})."
                     )
 
-        # First-load cache write: store the converted result so a later identical
-        # call rebuilds from it. Best-effort: never breaks the returned model.
-        if cache_directory is not None:
-            from zeromodels.conversion import converted_cache
-
-            converted_cache.try_save_converted(
-                model, cache_directory, quantization, load_dtype
-            )
-
         model._attn_implementation = resolved_attn
         return model
 
-    @classmethod
-    def _quantized_transfer(cls, model, state_dict, quantization, skip_mismatch=False):
-        """Apply ``cls.transfer_from_hf``; stream into int storage when quantizing.
+    @staticmethod
+    def _load_converted(
+        build, convert, hf_id, skip_mismatch=False, token=None, revision=None
+    ):
+        """``build()`` with the weights of a source-format Hub repo.
 
-        When ``quantization`` is requested and the model supports a no-float load
-        (an unbuilt subclassed model whose converter builds by iterating
-        ``model.weights``, i.e. not a lazy ``build_for_transfer`` tower), the
-        checkpoint is streamed straight into int storage via
-        :func:`~zeromodels.quantization.quantize_and_load`: an integer skeleton is
-        built first, so each source tensor is quantized as it is assigned and the
-        full float model is never materialized (the ~4x smaller peak the
-        ``quantization=`` flag exists for). That records
-        ``model._quantization_config``, so :meth:`from_weights` skips the post-hoc
-        :func:`~zeromodels.quantization.quantize_model`.
-
-        Otherwise a plain float transfer runs here and :meth:`from_weights`
-        quantizes afterwards (gated on ``model._quantization_config``): functional
-        models are built at construction, and a model whose sublayers build lazily
-        (a VLM/ASR tower that does not auto-build) is materialized first via
-        ``build_for_transfer`` so every weight exists before the transfer.
-
-        On a strict load (``skip_mismatch=False``) the float-path build runs under
-        :func:`~zeromodels.conversion.weight_transfer_util.zeros_init` so an
-        unbuilt model skips the wasted random init of weights it is about to
-        overwrite; with ``skip_mismatch`` a mismatched weight may be left at its
-        initializer, so that optimization is disabled.
+        ``convert(model, state_dict)`` is ``transfer_from_hf`` or
+        ``transfer_from_timm``. It runs once, on arrays that have a shape but no data;
+        the bytes are then read straight to the place it gave them. See
+        :mod:`zeromodels.conversion.zeroload`.
         """
-        if (
-            quantization is not None
-            and not model.built
-            and not hasattr(model, "build_for_transfer")
-        ):
-            from zeromodels.quantization import quantize_and_load
-
-            # No-float load: build the integer skeleton, then stream the float
-            # checkpoint straight into int storage (the full float model is never
-            # materialized). Sets model._quantization_config, so from_weights does
-            # not re-quantize.
-            quantize_and_load(model, quantization, cls.transfer_from_hf, state_dict)
-            return True
-
-        from zeromodels.conversion.weight_transfer_util import zeros_init
-
-        build_init = contextlib.nullcontext() if skip_mismatch else zeros_init()
-        with build_init:
-            # A model whose sublayers build lazily (a VLM/ASR tower that does not
-            # auto-build) transfers into weights that don't exist yet; materialize
-            # them first. Functional models are already built and skip this.
-            if hasattr(model, "build_for_transfer") and not model.built:
-                model.build_for_transfer()
-            cls.transfer_from_hf(model, state_dict)
-        return False
+        checkpoint = open_hf_checkpoint(hf_id, token=token, revision=revision)
+        if _ready_file.get() and not isinstance(checkpoint, Checkpoint):
+            warnings.warn(
+                "`ready_file` has no effect: it needs a safetensors checkpoint.",
+                stacklevel=4,
+            )
+        with skip_mismatched_weights(skip_mismatch) as skipped:
+            model = build_and_load(build, convert, checkpoint, ready=_ready_file.get())
+        warn_skipped(skipped)
+        return model
 
     @classmethod
     def transfer_from_timm(cls, keras_model, state_dict):
@@ -547,102 +510,32 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         return None
 
     @classmethod
-    def from_variant(
-        cls,
-        variant,
-        load_weights=True,
-        skip_mismatch=False,
-        quantization=None,
-        **kwargs,
-    ):
-        """Build a packaged variant and convert its weights from the source Hub.
+    def _timm_config(cls, hf_id, variant=None):
+        """Constructor arguments for a timm repo, which has no config to read them from.
 
-        The variant is looked up in ``BASE_MODEL_CONFIG`` (architecture) and
-        ``BASE_WEIGHT_CONFIG`` (an ``{"hf_id": ..., "safetensors": ...}`` entry
-        naming the upstream checkpoint to convert on the fly). This is the
-        bare-variant branch of :meth:`from_weights` (e.g.
-        ``from_weights("qwen2-0.5b")``). Pre-converted zeromodels weights are
-        loaded by Hub repo id instead (``from_weights("org/repo")`` ->
-        :meth:`from_hub_repo`), not from here.
+        They come from the converter's table. ``variant`` is a key of it, and is
+        inferred from the repo's name when it is not given.
         """
-        configs = cls.BASE_MODEL_CONFIG
-        if configs is None and cls.HF_MODEL_TYPE is None:
-            # Timm-ported families keep their arch table in the converter, not the
-            # package config (official weights load by repo id). Resolve it so the
-            # on-the-fly timm conversion path can build the model.
-            configs = cls.timm_model_configs()
-        if configs is None:
-            raise NotImplementedError(
-                f"{cls.__name__} must set BASE_MODEL_CONFIG to use from_weights()."
-            )
+        configs = cls.timm_model_configs() or {}
+        if variant is None:
+            stem = hf_id.split("/")[-1].replace(".", "_")
+            matches = [
+                candidate
+                for candidate in configs
+                if stem == candidate or stem.startswith(candidate + "_")
+            ]
+            # The longest name is the most specific: vgg11_bn over vgg11.
+            variant = max(matches, key=len, default=None)
         if variant not in configs:
-            available = sorted(configs.keys())
-            raise ValueError(
-                f"Unknown variant '{variant}' for {cls.__name__}. "
-                f"Available variants: {available}"
+            problem = (
+                f"Unknown variant {variant!r}."
+                if variant
+                else f"Cannot infer the variant from {hf_id!r}. Pass `variant=`."
             )
-
-        config = dict(configs[variant])
-        config.update(kwargs)
-        model = cls(**config)
-
-        if load_weights:
-            if cls.BASE_WEIGHT_CONFIG is None or variant not in cls.BASE_WEIGHT_CONFIG:
-                raise ValueError(
-                    f"No weights configured for variant '{variant}'. Load "
-                    f"pretrained weights by Hub repo id instead, e.g. "
-                    f"{cls.__name__}.from_weights('zeromodels/{variant}'), or pass "
-                    f"load_weights=False to build an untrained model."
-                )
-            entry = cls.BASE_WEIGHT_CONFIG[variant]
-            if not isinstance(entry, dict) or not entry.get("hf_id"):
-                raise ValueError(
-                    f"Weights entry for variant '{variant}' must be a dict with an "
-                    f"'hf_id' (the upstream checkpoint to convert). Pre-converted "
-                    f"zeromodels weights load by Hub repo id, e.g. "
-                    f"{cls.__name__}.from_weights('zeromodels/{variant}')."
-                )
-            hf_id = entry["hf_id"]
-            gated = entry.get("gated", False)
-            use_safetensors = entry.get("safetensors", False)
-
-            if use_safetensors:
-                # Read raw safetensors and run the model's hand-mapped transfer
-                # (the same path as `hf:`): lighter than instantiating the HF
-                # model, gives the exact checkpoint key layout the transfer
-                # expects, and handles bf16 -> float32. Used by the Qwen
-                # families, whose converters key off raw checkpoint tensors.
-                state_dict = download_hf_state_dict(hf_id)
-                completed = False
-                try:
-                    with skip_mismatched_weights(skip_mismatch) as skipped:
-                        cls._quantized_transfer(
-                            model, state_dict, quantization, skip_mismatch
-                        )
-                    completed = True
-                finally:
-                    close = getattr(state_dict, "close", None)
-                    if callable(close):
-                        close(completed=completed)
-                warn_skipped(skipped)
-            else:
-                from zeromodels.conversion.hf_download_utils import (
-                    load_and_convert_from_hf,
-                )
-
-                with skip_mismatched_weights(skip_mismatch) as skipped:
-                    load_and_convert_from_hf(
-                        model=model,
-                        model_name=variant,
-                        hf_model_id=hf_id,
-                        transfer_fn=cls.transfer_from_hf,
-                        is_gated=gated,
-                        skip_mismatch=skip_mismatch,
-                        build_kwargs=kwargs,
-                    )
-                warn_skipped(skipped)
-
-        return model
+            raise ValueError(
+                f"{cls.__name__}: {problem} Available variants: {sorted(configs)}"
+            )
+        return dict(configs[variant])
 
     @classmethod
     def _accepts_hub_class(cls, declared):
@@ -659,8 +552,8 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
 
     @classmethod
     def _config_from_zm_spec(cls, spec, variant):
-        """Constructor kwargs from a parsed ``zm_config.json`` (or the legacy
-        BASE_MODEL_CONFIG fallback). No model_class guard, no weight loading."""
+        """Constructor kwargs from a parsed ``zm_config.json``. No model_class guard,
+        no weight loading."""
         from zeromodels.conversion.zm_config import ZM_METADATA_KEYS, retuple
 
         if spec is not None and isinstance(spec.get("config"), dict):
@@ -690,12 +583,10 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
                 return cls.config_class.from_dict(fields).constructor_kwargs()
             fields.pop("model_type", None)
             return retuple(fields)
-        if cls.BASE_MODEL_CONFIG and variant in cls.BASE_MODEL_CONFIG:
-            return dict(cls.BASE_MODEL_CONFIG[variant])
         raise ValueError(
-            f"Cannot load variant '{variant}': the repo has no zm_config.json and "
-            f"'{variant}' is not a known variant of {cls.__name__}. Pass a repo "
-            f"that carries zm_config.json."
+            f"Cannot load '{variant}': the repo has no zm_config.json. If it holds the "
+            f"original weights, load it with the 'hf:' prefix: "
+            f"{cls.__name__}.from_weights('hf:<org>/<repo>')."
         )
 
     @staticmethod
@@ -732,10 +623,9 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         Reads ``weight_dtype`` from the repo's ``zm_config.json`` (written by
         :func:`~zeromodels.conversion.zm_config.write_zm_config`) so
         :meth:`from_weights` can build at the checkpoint's real precision. Returns
-        ``None`` for anything that is not a bare ``org/repo`` id (a bare variant or
-        an ``hf:`` id, whose precision comes from the class default), for repos
-        written before ``weight_dtype`` existed, and when the lookup fails -- so an
-        offline or private repo falls back rather than raising.
+        ``None`` for an ``hf:`` id (whose precision comes from the class default),
+        for repos written before ``weight_dtype`` existed, and when the lookup
+        fails -- so an offline or private repo falls back rather than raising.
         """
         if identifier.startswith(_HF_PREFIX) or "/" not in identifier:
             return None
@@ -874,10 +764,6 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         loading path for ``from_weights("org/repo")``: nothing about the variant
         is hardcoded in the package, so community fine-tunes of the same
         architecture load the same way as the official weights.
-
-        Falls back to ``BASE_MODEL_CONFIG[variant]`` (variant = repo basename)
-        when the repo carries no ``zm_config.json`` yet, so a not-yet-backfilled
-        official repo still loads.
         """
         from zeromodels.conversion.zm_config import load_zm_config
 
@@ -947,7 +833,6 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         load_weights=True,
         variant=None,
         skip_mismatch=False,
-        quantization=None,
         **kwargs,
     ):
         """Load a model from a model-hub repo.
@@ -961,7 +846,7 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
         2. **Timm-style repos** (``HF_MODEL_TYPE is None``: ResNet,
            ConvNeXt, EfficientNet, …): infers the zeromodels
            variant from the repo's trailing path segment, builds via
-           :attr:`BASE_MODEL_CONFIG`, and dispatches to
+           :meth:`timm_model_configs`, and dispatches to
            :meth:`transfer_from_timm`. No ``config.json`` is parsed
            (timm checkpoints don't carry a transformers-style
            ``model_type``).
@@ -981,58 +866,29 @@ download_weights`: a Hugging Face repo is fetched through the HF cache
             An initialized model instance.
         """
         if cls.HF_MODEL_TYPE is None:
-            configs = cls.timm_model_configs() or {}
-            if variant is None:
-                stem = hf_id.split("/")[-1].replace(".", "_")
-                matches = [
-                    candidate
-                    for candidate in configs
-                    if stem == candidate or stem.startswith(candidate + "_")
-                ]
-                # The longest name is the most specific: vgg11_bn over vgg11.
-                variant = max(matches, key=len, default=None)
-                if variant is None:
-                    raise ValueError(
-                        f"Cannot infer zeromodels variant from hf_id "
-                        f"'{hf_id}'. Pass `variant=` explicitly. Available "
-                        f"variants: {sorted(configs)}"
-                    )
-            model = cls.from_variant(variant, load_weights=False, **kwargs)
-            if load_weights:
-                state_dict = download_hf_state_dict(hf_id)
-                completed = False
-                try:
-                    with skip_mismatched_weights(skip_mismatch) as skipped:
-                        cls.transfer_from_timm(model, state_dict)
-                    completed = True
-                finally:
-                    close = getattr(state_dict, "close", None)
-                    if callable(close):
-                        close(completed=completed)
-                warn_skipped(skipped)
-            return model
+            config = cls._timm_config(hf_id, variant) | kwargs
+            if not load_weights:
+                return cls(**config)
+            return cls._load_converted(
+                lambda: cls(**config), cls.transfer_from_timm, hf_id, skip_mismatch
+            )
 
-        with open(hf_hub_download(hf_id, "config.json"), "r") as f:
-            hf_config = json.load(f)
+        config_path = hf_hub_download(hf_id, "config.json")
+        with open(config_path, "r") as f:
+            hf_config = flat_rope_config(json.load(f))
         cls.assert_hf_model_type(hf_id, hf_config)
         zeromodels_kwargs = cls.config_from_hf(hf_config)
         zeromodels_kwargs.update(kwargs)
-        model = cls(**zeromodels_kwargs)
-        if load_weights:
-            state_dict = download_hf_state_dict(hf_id)
-            completed = False
-            try:
-                with skip_mismatched_weights(skip_mismatch) as skipped:
-                    cls._quantized_transfer(
-                        model, state_dict, quantization, skip_mismatch
-                    )
-                completed = True
-            finally:
-                close = getattr(state_dict, "close", None)
-                if callable(close):
-                    close(completed=completed)
-            warn_skipped(skipped)
-        return model
+        if not load_weights:
+            return cls(**zeromodels_kwargs)
+        return cls._load_converted(
+            lambda: cls(**zeromodels_kwargs),
+            cls.transfer_from_hf,
+            hf_id,
+            skip_mismatch,
+            # The weights must be of the commit that the config describes.
+            revision=snapshot_commit(config_path),
+        )
 
     @classmethod
     def assert_hf_model_type(cls, hf_id, hf_config):
@@ -1090,13 +946,13 @@ class PreprocessorMixin(keras.layers.Layer):
     passed positionally (Keras's ``Layer.__call__`` rejects non-tensor positional
     args).
 
-    The loading API, ``from_weights`` / ``from_variant`` / ``from_hf``, mirrors
+    The loading API, ``from_weights`` / ``from_hub_repo`` / ``from_hf``, mirrors
     the model-side :class:`WeightLoadingMixin`, so a preprocessor loads with the
-    *same* identifier as its model and can pull its files from a packaged
-    variant id or from the HF Hub (an ``"hf:org/repo"`` id)::
+    *same* identifier as its model, a ``"zeromodels/<name>"`` repo or an
+    ``"hf:org/repo"`` id::
 
-        gen = Qwen2TextGenerate.from_weights("qwen2-7b-instruct")
-        tok = Qwen2Tokenizer.from_weights("qwen2-7b-instruct")
+        gen = Qwen2TextGenerate.from_weights("zeromodels/qwen2-7b-instruct")
+        tok = Qwen2Tokenizer.from_weights("zeromodels/qwen2-7b-instruct")
         tok = CLIPTokenizer.from_weights("hf:openai/clip-vit-base-patch16")
 
     Subclasses (:class:`BaseTokenizer`, :class:`BaseProcessor`,
@@ -1143,20 +999,10 @@ class PreprocessorMixin(keras.layers.Layer):
 
     @classmethod
     def from_weights(cls, identifier, **kwargs):
-        if identifier.startswith("hf:"):
-            repo = identifier[len("hf:") :]
-            if "/" not in repo:
-                raise ValueError(
-                    f"{cls.__name__}.from_weights('hf:{repo}'): the 'hf:' prefix "
-                    f"expects a Hugging Face repo id of the form 'org/name' (e.g. "
-                    f"'hf:openai/clip-vit-base-patch16'), but got {repo!r} with no "
-                    f"'/'. If {repo!r} is a zeromodels release variant, drop the "
-                    f"'hf:' prefix: {cls.__name__}.from_weights({repo!r})."
-                )
-            return cls.from_hf(repo, **kwargs)
-        if "/" in identifier:
+        repo = _hf_repo(cls, identifier)
+        if repo is None:
             return cls.from_hub_repo(identifier, **kwargs)
-        return cls.from_variant(identifier, **kwargs)
+        return cls.from_hf(repo, **kwargs)
 
     @classmethod
     def from_hub_repo(cls, repo_id, **kwargs):
@@ -1190,50 +1036,12 @@ class PreprocessorMixin(keras.layers.Layer):
         return cls(**config)
 
     @classmethod
-    def from_variant(cls, variant, /, **kwargs):
-        params = inspect.signature(cls).parameters
-        if "variant" in params and "variant" not in kwargs:
-            kwargs["variant"] = variant
-        elif (
-            "hf_id" in params
-            and "hf_id" not in kwargs
-            and "tokenizer_file" not in kwargs
-        ):
-            # Gated preprocessors take `hf_id`, not `variant`; map the packaged
-            # variant to its gated Hub repo so `from_weights(variant)` works like
-            # the model's own `from_weights(variant)`.
-            hf_id = cls.release_variant_hf_id(variant)
-            if hf_id is not None:
-                kwargs["hf_id"] = hf_id
-        return cls(**kwargs)
-
-    @classmethod
-    def release_variant_hf_id(cls, variant):
-        # Look up the gated Hub repo for `variant` from the model's sibling
-        # `config` module: scan for any `*_WEIGHTS_URLS` dict and return the
-        # variant's `hf_id` (None -> the constructor raises "needs hf_id" as usual).
-        import importlib
-
-        package = cls.__module__.rsplit(".", 1)[0]
-        family = package.rsplit(".", 1)[-1]
-        try:
-            config = importlib.import_module(f"{package}.{family}_config")
-        except ModuleNotFoundError:
-            return None
-        for name in dir(config):
-            if name.endswith("_WEIGHTS_URLS"):
-                entry = getattr(config, name).get(variant)
-                if isinstance(entry, dict) and entry.get("hf_id"):
-                    return entry["hf_id"]
-        return None
-
-    @classmethod
     def from_hf(cls, repo, **kwargs):
         if "hf_id" not in inspect.signature(cls).parameters:
             raise NotImplementedError(
                 f"{cls.__name__} cannot load from an 'hf:' repo: its constructor "
-                f"takes no `hf_id`. Use a release variant, or override `from_hf` "
-                f"to fetch the files from {repo!r}."
+                f"takes no `hf_id`. Load it from a 'zeromodels/<name>' repo, or "
+                f"override `from_hf` to fetch the files from {repo!r}."
             )
         return cls(hf_id=repo, **kwargs)
 

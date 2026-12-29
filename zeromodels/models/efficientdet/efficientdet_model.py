@@ -72,7 +72,6 @@ class EfficientDetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "efficientdet"
     config_class = EfficientDetConfig
 
@@ -229,7 +228,6 @@ class EfficientDetDetect(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "efficientdet"
     config_class = EfficientDetConfig
 

@@ -258,7 +258,6 @@ class ViTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ViTConfig
     HUB_REPO_SIBLINGS = VIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -460,7 +459,6 @@ class ViTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ViTConfig
     HUB_REPO_SIBLINGS = VIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

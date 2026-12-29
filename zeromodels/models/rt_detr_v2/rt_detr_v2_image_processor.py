@@ -151,7 +151,7 @@ def rt_detr_v2_post_process_object_detection(
             RTDETRV2Detect, RTDETRV2ImageProcessor, rt_detr_v2_post_process_object_detection,
         )
 
-        model = RTDETRV2Detect.from_weights("rtdetr-v2-r50vd")
+        model = RTDETRV2Detect.from_weights("zeromodels/rtdetr-v2-r50vd")
         img = RTDETRV2ImageProcessor("photo.jpg")
         output = model(img, training=False)
         results = rt_detr_v2_post_process_object_detection(

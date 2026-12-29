@@ -200,12 +200,6 @@ class ZMDiffusion(BaseModel, BaseDiffusion, metaclass=ZMDiffusionMeta):
         return model
 
     @classmethod
-    def from_variant(cls, variant, /, quantization=None, **kwargs):
-        # a bare name is the hosted repo's basename; `quantization` is applied by
-        # from_weights after the load, exactly as on the org/repo branch
-        return cls.from_hub_repo(f"zeromodels/{variant}", **kwargs)
-
-    @classmethod
     def from_hf(cls, repo, **kwargs):
         raise NotImplementedError(
             "On-the-fly `hf:` conversion is not supported for diffusion models. Load "

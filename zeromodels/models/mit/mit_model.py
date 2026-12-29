@@ -310,7 +310,6 @@ class MiTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MiTConfig
     HUB_REPO_SIBLINGS = MIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "segformer"
@@ -449,7 +448,6 @@ class MiTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MiTConfig
     HUB_REPO_SIBLINGS = MIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "segformer"

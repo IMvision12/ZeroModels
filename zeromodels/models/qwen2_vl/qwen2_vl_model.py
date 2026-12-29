@@ -439,7 +439,7 @@ class Qwen2VLModel(BaseModel):
 
     Construction:
 
-    >>> Qwen2VLModel.from_weights("qwen2-vl-2b-instruct")
+    >>> Qwen2VLModel.from_weights("zeromodels/qwen2-vl-2b-instruct")
     >>> Qwen2VLModel.from_weights("hf:Qwen/Qwen2-VL-7B-Instruct")
 
     Reference:

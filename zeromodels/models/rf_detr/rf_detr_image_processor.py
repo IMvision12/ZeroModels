@@ -184,7 +184,7 @@ def rf_detr_post_process_object_detection(
         ```python
         from zeromodels.models.rf_detr import RFDETRDetect, RFDETRImageProcessor, rf_detr_post_process_object_detection
 
-        model = RFDETRDetect.from_weights("rfdetr-base")
+        model = RFDETRDetect.from_weights("zeromodels/rfdetr-base")
         img = RFDETRImageProcessor("photo.jpg", size={"height": 560, "width": 560})
         output = model(img, training=False)
         results = rf_detr_post_process_object_detection(output, threshold=0.5,

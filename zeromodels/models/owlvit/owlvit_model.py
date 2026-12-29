@@ -430,7 +430,6 @@ class OwlViTVisionModel(BaseModel):
           <https://arxiv.org/abs/2205.06230>`_
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlvit"
 
     @classmethod
@@ -559,7 +558,6 @@ class OwlViTTextModel(BaseModel):
           <https://arxiv.org/abs/2205.06230>`_
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlvit"
 
     @classmethod
@@ -675,7 +673,6 @@ class OwlViTModel(BaseModel):
     - [Simple Open-Vocabulary Object Detection with Vision Transformers](https://arxiv.org/abs/2205.06230)
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "owlvit"
 
     def __init__(
@@ -836,7 +833,6 @@ class OwlViTDetect(BaseModel):
     - [Simple Open-Vocabulary Object Detection with Vision Transformers](https://arxiv.org/abs/2205.06230)
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = OwlViTConfig
     HF_MODEL_TYPE = "owlvit"
 

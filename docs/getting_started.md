@@ -88,16 +88,14 @@ loading, plotting, and the class-name lists.
 
 ## Loading weights
 
-Three sources, one call:
+Two sources, one call:
 
 ```python
 # Preconverted Keras weights on the zeromodels Hub org (zm_config.json)
 model = SegFormerSemanticSegment.from_weights("zeromodels/segformer_b0_ade_512")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-8b")
 
-# Bare variant: on-the-fly conversion from an upstream Hub checkpoint (LLMs / VLMs)
-model = Qwen3TextGenerate.from_weights("qwen3-8b")
-
-# Any Hugging Face repo with a matching model_type (convert on the fly)
+# Any Hugging Face repo with a matching model_type, converted while it loads
 model = SegFormerSemanticSegment.from_weights(
     "hf:nvidia/segformer-b0-finetuned-ade-512-512"
 )
@@ -113,7 +111,7 @@ Large checkpoints load in lower precision or weight-only quantized; see
 
 ```python
 model = Qwen3TextGenerate.from_weights(
-    "qwen3-8b", load_dtype="bfloat16", quantization="int8"
+    "zeromodels/qwen3-8b", load_dtype="bfloat16", quantization="int8"
 )
 ```
 

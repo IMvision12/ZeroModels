@@ -26,8 +26,6 @@ class GraniteSpeechPlusModel(GraniteSpeechModel):
     variant only points at the Plus config + release weights."""
 
     HF_MODEL_TYPE = "granite_speech_plus"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = GraniteSpeechPlusConfig
     HUB_REPO_SIBLINGS = GRANITE_SPEECH_PLUS_HUB_SIBLINGS
 
@@ -38,7 +36,5 @@ class GraniteSpeechPlusConditionalGenerate(GraniteSpeechConditionalGenerate):
     the Plus variant of :class:`GraniteSpeechConditionalGenerate`."""
 
     HF_MODEL_TYPE = "granite_speech_plus"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = GraniteSpeechPlusConfig
     HUB_REPO_SIBLINGS = GRANITE_SPEECH_PLUS_HUB_SIBLINGS

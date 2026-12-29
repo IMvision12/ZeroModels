@@ -29,6 +29,26 @@ From Source
 pip install -U git+https://github.com/IMvision12/ZeroModels
 ```
 
+## 📦 Loading Weights
+
+```python
+from zeromodels.models.qwen3 import Qwen3TextGenerate
+
+# Weights we host, already in Keras format
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-0.6b")
+
+# Any compatible Hugging Face repo, converted while it loads
+model = Qwen3TextGenerate.from_weights("hf:Qwen/Qwen3-0.6B")
+```
+
+`hf:` repos are loaded by **zeroload**, the loading engine of ZeroModels. It reads every
+weight from the original file straight to its place in the model, so there is no separate
+conversion step and no second copy of the weights in memory. It works the same way on JAX,
+PyTorch and TensorFlow, on a CPU and on a GPU.
+
+See [Loading Weights](https://imvision12.github.io/ZeroModels/loading_weights/) for big
+checkpoints, streaming and how it works.
+
 ## 📑 Documentation
 
 **[ZeroModels Documentation](https://imvision12.github.io/ZeroModels/)**

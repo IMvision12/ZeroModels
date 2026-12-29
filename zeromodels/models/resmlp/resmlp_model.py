@@ -202,7 +202,6 @@ class ResMLPModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResMLPConfig
     HUB_REPO_SIBLINGS = RESMLP_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -352,7 +351,6 @@ class ResMLPImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResMLPConfig
     HUB_REPO_SIBLINGS = RESMLP_HUB_SIBLINGS
     HF_MODEL_TYPE = None

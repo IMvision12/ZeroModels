@@ -37,7 +37,7 @@ Each family exposes a `*Model` (features, `call` → `last_hidden_state`) and a
 
 Hosted checkpoints load by their `zeromodels/<variant>` repo id (preconverted
 bf16 `.weights.h5` + `zm_config.json`). A raw `hf:` id converts any matching
-upstream checkpoint on the fly (safetensors mapped at load time; FP8 MoE
+upstream checkpoint on the fly (while it is read; FP8 MoE
 dequantized) — used for the checkpoints too large to re-host.
 
 ```python
@@ -60,7 +60,7 @@ Text (load hosted ones as `zeromodels/<variant>`):
 | GLM-4-0414 / GLM-Z1 | `glm-4-9b-0414`, `glm-4-32b-0414`, `glm-4-32b-base-0414`, `glm-z1-9b-0414`, `glm-z1-32b-0414` | yes | `zai-org/GLM-4-*-0414`, `zai-org/GLM-Z1-*-0414` |
 | GLM-4.5 (MoE) | `glm-4.5-air`, `glm-4.5-air-base` | yes | `zai-org/GLM-4.5-Air{,-Base}` |
 | GLM-4.5 / GLM-4.6 (MoE, full) | `glm-4.5`, `glm-4.6` | `hf:` only | `zai-org/GLM-4.5`, `zai-org/GLM-4.6` |
-| GLM-5 / GLM-5.1 / GLM-5.2 (MoE) | `glm5`, `glm5_1`, `glm5_2` | `hf:` only | `zai-org/GLM-5{,.1,.2}` |
+| GLM-5 / GLM-5.1 / GLM-5.2 (MoE) | GLM-5, GLM-5.1, GLM-5.2 | `hf:` only | `zai-org/GLM-5{,.1,.2}` |
 
 Vision-language:
 

@@ -289,7 +289,6 @@ class ResNetV2Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNetV2Config
     HUB_REPO_SIBLINGS = RESNETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -438,7 +437,6 @@ class ResNetV2ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNetV2Config
     HUB_REPO_SIBLINGS = RESNETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None

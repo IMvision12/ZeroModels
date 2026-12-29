@@ -8,6 +8,7 @@ from zeromodels.base import (
     base_attention,
 )
 from zeromodels.base.base_mixin import inference_scope
+from zeromodels.base.quick_calls import quick_calls
 
 from .t5_config import T5Config
 from .t5_layers import (
@@ -324,7 +325,7 @@ def t5_decode_features(
         am = ops.cast(ops.convert_to_tensor(encoder_attention_mask), "float32")
         cross_bias = (1.0 - am)[:, None, None, :] * MASK_NEG
     else:
-        cross_bias = 0.0
+        cross_bias = ops.zeros((1, 1, 1, 1))  # every token of the source counts
     for block in decoder_blocks:
         hidden = block(hidden, self_bias, encoder_hidden, cross_bias)
     return decoder_final_norm(hidden)
@@ -403,8 +404,6 @@ class T5Model(BaseModel, _T5Encoder):
     """
 
     HF_MODEL_TYPE = "t5"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = T5Config
     HUB_REPO_SIBLINGS = T5_HUB_SIBLINGS
     CHECKPOINT_SOURCE = CheckpointSource("T5Model")
@@ -585,6 +584,7 @@ class T5ConditionalGenerate(T5Model, BaseSeq2SeqGeneration):
         return self.lm_head(hidden)
 
     @base_attention.with_model_attn_implementation
+    @quick_calls()
     def generate(
         self,
         input_ids,
@@ -627,8 +627,6 @@ class T5EncoderModel(BaseModel, _T5Encoder):
     """
 
     HF_MODEL_TYPE = "t5"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = T5Config
     HUB_REPO_SIBLINGS = T5_HUB_SIBLINGS
     CHECKPOINT_SOURCE = CheckpointSource("T5Model")

@@ -447,7 +447,6 @@ class InceptionResNetV2Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionResNetV2Config
     HUB_REPO_SIBLINGS = INCEPTION_RESNETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -560,7 +559,6 @@ class InceptionResNetV2ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionResNetV2Config
     HUB_REPO_SIBLINGS = INCEPTION_RESNETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None

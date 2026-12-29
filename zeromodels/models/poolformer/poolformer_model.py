@@ -263,7 +263,6 @@ class PoolFormerModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PoolFormerConfig
     HUB_REPO_SIBLINGS = POOLFORMER_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -413,7 +412,6 @@ class PoolFormerImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PoolFormerConfig
     HUB_REPO_SIBLINGS = POOLFORMER_HUB_SIBLINGS
     HF_MODEL_TYPE = None

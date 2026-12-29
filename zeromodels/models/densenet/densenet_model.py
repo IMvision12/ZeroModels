@@ -256,7 +256,6 @@ class DenseNetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = DenseNetConfig
     HUB_REPO_SIBLINGS = DENSENET_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -388,7 +387,6 @@ class DenseNetImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = DenseNetConfig
     HUB_REPO_SIBLINGS = DENSENET_HUB_SIBLINGS
     HF_MODEL_TYPE = None

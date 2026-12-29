@@ -433,7 +433,6 @@ class MaxViTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MaxViTConfig
     HUB_REPO_SIBLINGS = MAXVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -593,7 +592,6 @@ class MaxViTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MaxViTConfig
     HUB_REPO_SIBLINGS = MAXVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

@@ -240,7 +240,6 @@ class ConvNeXtModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ConvNeXtConfig
     HUB_REPO_SIBLINGS = CONVNEXT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -392,7 +391,6 @@ class ConvNeXtImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ConvNeXtConfig
     HUB_REPO_SIBLINGS = CONVNEXT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

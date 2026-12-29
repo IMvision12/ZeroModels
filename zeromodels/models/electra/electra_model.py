@@ -235,7 +235,6 @@ class ElectraModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = ELECTRA_DISCRIMINATOR_SIBLINGS
@@ -345,7 +344,6 @@ class ElectraMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = frozenset({"ElectraMaskedLM"})
@@ -460,7 +458,6 @@ class ElectraSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = ELECTRA_DISCRIMINATOR_SIBLINGS
@@ -581,7 +578,6 @@ class ElectraTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = ELECTRA_DISCRIMINATOR_SIBLINGS
@@ -697,7 +693,6 @@ class ElectraQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = ELECTRA_DISCRIMINATOR_SIBLINGS
@@ -807,7 +802,6 @@ class ElectraMultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "electra"
     config_class = ElectraConfig
     HUB_REPO_SIBLINGS = ELECTRA_DISCRIMINATOR_SIBLINGS

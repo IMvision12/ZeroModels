@@ -183,7 +183,6 @@ class DebertaModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta"
     config_class = DebertaConfig
     HUB_REPO_SIBLINGS = DEBERTA_HUB_SIBLINGS
@@ -337,7 +336,6 @@ class DebertaMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta"
     config_class = DebertaConfig
     HUB_REPO_SIBLINGS = DEBERTA_HUB_SIBLINGS
@@ -421,7 +419,6 @@ class DebertaSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta"
     config_class = DebertaConfig
     HUB_REPO_SIBLINGS = DEBERTA_HUB_SIBLINGS
@@ -531,7 +528,6 @@ class DebertaTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta"
     config_class = DebertaConfig
     HUB_REPO_SIBLINGS = DEBERTA_HUB_SIBLINGS
@@ -633,7 +629,6 @@ class DebertaQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta"
     config_class = DebertaConfig
     HUB_REPO_SIBLINGS = DEBERTA_HUB_SIBLINGS

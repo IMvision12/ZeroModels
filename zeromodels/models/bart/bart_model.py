@@ -336,8 +336,6 @@ class BartModel(_BartBackboneMixin, BaseModel):
     """
 
     HF_MODEL_TYPE = "bart"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = BartConfig
     HUB_REPO_SIBLINGS = BART_HUB_SIBLINGS
     # Every head shares one hosted checkpoint: the full BartConditionalGenerate

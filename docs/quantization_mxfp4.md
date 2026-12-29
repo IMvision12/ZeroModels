@@ -17,7 +17,9 @@ from zeromodels.models.qwen3 import Qwen3TextGenerate
 from zeromodels.quantization import quantize_model, Mxfp4Config
 
 # load + quantize in one call
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="mxfp4")  # ~8x smaller
+model = Qwen3TextGenerate.from_weights(
+    "zeromodels/qwen3-4b", quantization="mxfp4"
+)  # ~8x smaller
 
 # or quantize a built model (returns a new model; see `in_place=True`)
 quantized = quantize_model(model, "mxfp4")
@@ -60,7 +62,7 @@ from zeromodels.quantization import Mxfp4Config, quantize_model
 
 cfg = Mxfp4Config(skip_modules=("lm_head", "router"))
 
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization=cfg)
 model = quantize_model(model, cfg)
 ```
 

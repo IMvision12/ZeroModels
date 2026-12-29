@@ -54,7 +54,6 @@ class DeiTModel(ViTModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = DeiTConfig
     HUB_REPO_SIBLINGS = DEIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -152,7 +151,6 @@ class DeiTImageClassify(ViTImageClassify):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = DeiTConfig
     HUB_REPO_SIBLINGS = DEIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

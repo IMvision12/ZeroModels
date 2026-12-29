@@ -8,8 +8,10 @@ jax[cpu]
 
 keras>=3.15.0
 huggingface_hub
+filelock
 safetensors
 numpy
+ml_dtypes>=0.5
 pillow
 matplotlib>=3.8.0
 tokenizers

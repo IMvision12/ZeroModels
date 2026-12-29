@@ -307,7 +307,7 @@ class SAM2Model(BaseModel):
 
     Construction:
 
-    >>> SAM2Model.from_weights("sam2_hiera_tiny")
+    >>> SAM2Model.from_weights("zeromodels/sam2_hiera_tiny")
     >>> SAM2Model.from_weights("hf:facebook/sam2-hiera-tiny")
 
     Reference:
@@ -317,8 +317,6 @@ class SAM2Model(BaseModel):
     IMAGE_SIZE = 1024
     WINDOW_POS_EMBED_BG_SIZE = (7, 7)
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = ("sam2", "sam2_video")
 
     @classmethod
@@ -465,7 +463,7 @@ class SAM2PromptableSegment(BaseModel):
 
     Construction:
 
-    >>> SAM2PromptableSegment.from_weights("sam2_hiera_tiny")              # zeromodels release
+    >>> SAM2PromptableSegment.from_weights("zeromodels/sam2_hiera_tiny")              # zeromodels release
     >>> SAM2PromptableSegment.from_weights("hf:facebook/sam2-hiera-tiny")  # Hub passthrough
 
     Reference:
@@ -516,7 +514,7 @@ class SAM2PromptableSegment(BaseModel):
 
     Example:
         ```python
-        model = SAM2PromptableSegment.from_weights("sam2_hiera_tiny")
+        model = SAM2PromptableSegment.from_weights("zeromodels/sam2_hiera_tiny")
         ```
     """
 
@@ -546,9 +544,7 @@ class SAM2PromptableSegment(BaseModel):
     DYNAMIC_MULTIMASK_STABILITY_DELTA = 0.05
     DYNAMIC_MULTIMASK_STABILITY_THRESH = 0.98
 
-    BASE_MODEL_CONFIG = None
     config_class = Sam2Config
-    BASE_WEIGHT_CONFIG = None
     # The facebook/sam2-hiera-* repos are Sam2VideoModel checkpoints
     # (model_type="sam2_video"); image-only sam2 repos use "sam2".
     # Both share the image-side weights, so we accept either.

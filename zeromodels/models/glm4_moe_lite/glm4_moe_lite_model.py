@@ -120,8 +120,6 @@ class Glm4MoeLiteModel(BaseModel):
 
     HF_MODEL_TYPE = "glm4_moe_lite"
     config_class = Glm4MoeLiteConfig
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     output_logits = False
 
     def __init__(

@@ -533,7 +533,7 @@ class SigLIPVisionModel(BaseModel):
 
     Construction:
 
-    >>> SigLIPVisionModel.from_weights("siglip_base_p16_224")
+    >>> SigLIPVisionModel.from_weights("zeromodels/siglip_base_p16_224")
     >>> SigLIPVisionModel.from_weights("hf:google/siglip-base-patch16-224")
 
     Loading from a full SigLIP checkpoint silently ignores the
@@ -562,8 +562,6 @@ class SigLIPVisionModel(BaseModel):
         name: Model name. Defaults to ``"SigLIPVisionModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = SigLIPConfig
     HUB_REPO_SIBLINGS = SIGLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "siglip"
@@ -697,7 +695,7 @@ class SigLIPTextModel(BaseModel):
 
     Construction:
 
-    >>> SigLIPTextModel.from_weights("siglip_base_p16_224")
+    >>> SigLIPTextModel.from_weights("zeromodels/siglip_base_p16_224")
     >>> SigLIPTextModel.from_weights("hf:google/siglip-base-patch16-224")
 
     Loading from a full SigLIP checkpoint silently ignores the
@@ -726,8 +724,6 @@ class SigLIPTextModel(BaseModel):
         name: Model name. Defaults to ``"SigLIPTextModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = SigLIPConfig
     HUB_REPO_SIBLINGS = SIGLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "siglip"
@@ -865,7 +861,7 @@ class SigLIPModel(BaseModel):
 
     Construction:
 
-    >>> SigLIPModel.from_weights("siglip_base_p16_224")
+    >>> SigLIPModel.from_weights("zeromodels/siglip_base_p16_224")
     >>> SigLIPModel.from_weights("hf:google/siglip-base-patch16-224")
 
     Reference:
@@ -899,8 +895,6 @@ class SigLIPModel(BaseModel):
         name: Model name. Defaults to ``"SigLIPModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = SigLIPConfig
     HUB_REPO_SIBLINGS = SIGLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "siglip"
@@ -1063,7 +1057,7 @@ class SigLIPZeroShotClassify(BaseModel):
 
     Construction:
 
-    >>> SigLIPZeroShotClassify.from_weights("siglip_base_p16_224")
+    >>> SigLIPZeroShotClassify.from_weights("zeromodels/siglip_base_p16_224")
     >>> SigLIPZeroShotClassify.from_weights("hf:google/siglip-base-patch16-224")
 
     Reference:
@@ -1078,8 +1072,6 @@ class SigLIPZeroShotClassify(BaseModel):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = SigLIPConfig
     HUB_REPO_SIBLINGS = SIGLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "siglip"
@@ -1227,8 +1219,6 @@ class SigLIPImageClassify(BaseModel):
         name: Model name. Defaults to ``"SigLIPImageClassify"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = SigLIPConfig
     HUB_REPO_SIBLINGS = SIGLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "siglip"

@@ -134,8 +134,6 @@ class ConditionalDetrModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "conditional_detr"
     config_class = ConditionalDetrConfig
     HUB_REPO_SIBLINGS = CONDITIONAL_DETR_HUB_SIBLINGS
@@ -270,8 +268,6 @@ class ConditionalDETRDetect(BaseModel):
     ```
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "conditional_detr"
     config_class = ConditionalDetrConfig
     HUB_REPO_SIBLINGS = CONDITIONAL_DETR_HUB_SIBLINGS

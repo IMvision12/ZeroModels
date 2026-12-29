@@ -184,7 +184,6 @@ class PvtV2Model(BaseModel):
         normalization. Defaults describe PVTv2-B0.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PvtV2Config
     HUB_REPO_SIBLINGS = PVT_V2_HUB_SIBLINGS
     HF_MODEL_TYPE = "pvt_v2"
@@ -306,7 +305,6 @@ class PvtV2ImageClassify(BaseModel):
         head-specific; all other args forward to :class:`PvtV2Model`.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PvtV2Config
     HUB_REPO_SIBLINGS = PVT_V2_HUB_SIBLINGS
     HF_MODEL_TYPE = "pvt_v2"

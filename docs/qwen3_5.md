@@ -50,7 +50,7 @@ loads under `zeromodels.models.qwen3_5`): the full vision-language checkpoint, d
 
 Upstream Qwen safetensors also load directly via the `hf:` prefix, e.g.
 `from_weights("hf:Qwen/Qwen3.5-4B")` or `from_weights("hf:Qwen/Qwen3.8-27B")`, which
-convert them in process (pass `cache_converted=True` to keep the result). See
+convert them in process (pass `stream=True` to load without a copy on disk). See
 [Loading Weights](loading_weights.md).
 
 ## API

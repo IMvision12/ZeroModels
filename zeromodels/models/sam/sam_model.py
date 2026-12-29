@@ -213,8 +213,6 @@ class SAMModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "sam"
 
     @classmethod
@@ -369,9 +367,7 @@ class SAMPromptableSegment(BaseModel):
         - ``"iou_scores"``: ``(batch, point_batch, 3|1)``.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = SamConfig
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "sam"
 
     @classmethod

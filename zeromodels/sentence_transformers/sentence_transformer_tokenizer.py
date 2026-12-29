@@ -133,12 +133,6 @@ class ZMSentenceTransformerTokenizer(BaseTokenizer):
         self._tok = tok
 
     @classmethod
-    def from_variant(cls, variant, /, **kwargs):
-        if kwargs.get("tokenizer_file") is not None:
-            return cls(variant=variant, **kwargs)
-        return cls.from_hub_repo(f"zeromodels/{variant}", **kwargs)
-
-    @classmethod
     def from_hf(cls, repo, **kwargs):
         from huggingface_hub import hf_hub_download
 

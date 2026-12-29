@@ -55,9 +55,9 @@ class MetaClip2Processor(BaseProcessor):
         >>> from zeromodels.models.metaclip2 import (
         ...     MetaClip2Processor, MetaClip2ZeroShotClassify,
         ... )
-        >>> processor = MetaClip2Processor.from_weights("metaclip2_worldwide_b32_224")
+        >>> processor = MetaClip2Processor.from_weights("zeromodels/metaclip2_worldwide_b32_224")
         >>> model = MetaClip2ZeroShotClassify.from_weights(
-        ...     "metaclip2_worldwide_b32_224"
+        ...     "zeromodels/metaclip2_worldwide_b32_224"
         ... )
         >>> inputs = processor(
         ...     text=["a cat", "un chat", "ein Kater"],

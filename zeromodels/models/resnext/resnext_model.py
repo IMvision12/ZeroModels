@@ -155,7 +155,6 @@ class ResNeXtModel(ResNetModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNeXtConfig
     HUB_REPO_SIBLINGS = RESNEXT_HUB_SIBLINGS
 
@@ -246,7 +245,6 @@ class ResNeXtImageClassify(ResNetImageClassify):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNeXtConfig
     HUB_REPO_SIBLINGS = RESNEXT_HUB_SIBLINGS
 

@@ -146,7 +146,6 @@ class BeitModel(BaseModel):
         name: Model name. Defaults to ``"BeitModel"``.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = BeitConfig
     HUB_REPO_SIBLINGS = BEIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "beit"
@@ -280,7 +279,6 @@ class BeitImageClassify(BaseModel):
         head-specific; all other args forward to the backbone.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = BeitConfig
     HUB_REPO_SIBLINGS = BEIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "beit"
@@ -493,7 +491,6 @@ class BeitSemanticSegment(BaseModel):
         pool_scales: Pyramid-pooling scales. Defaults to ``(1, 2, 3, 6)``.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = BeitConfig
     HF_MODEL_TYPE = "beit"
 

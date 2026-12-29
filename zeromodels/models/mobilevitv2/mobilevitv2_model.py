@@ -474,7 +474,6 @@ class MobileViTV2Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTV2Config
     HUB_REPO_SIBLINGS = MOBILEVITV2_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevitv2"
@@ -615,7 +614,6 @@ class MobileViTV2ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTV2Config
     HUB_REPO_SIBLINGS = MOBILEVITV2_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevitv2"
@@ -719,8 +717,6 @@ class MobileViTV2SemanticSegment(BaseModel):
     - [DeepLabV3](https://arxiv.org/abs/1706.05587)
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTV2Config
     HUB_REPO_SIBLINGS = MOBILEVITV2_SEGMENT_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevitv2"

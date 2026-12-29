@@ -17,8 +17,8 @@ from zeromodels.conversion.weight_transfer_util import (
 from zeromodels.models.metaclip2 import MetaClip2ZeroShotClassify
 
 # l14 / huge / giant weights are not hosted (a single token-embedding tensor
-# exceeds GitHub's 2 GiB asset limit); they convert on the fly via
-# load_and_convert_from_hf, so the converter skips them.
+# exceeds GitHub's 2 GiB asset limit); from_weights converts them on the fly, so
+# this script skips them.
 METACLIP2_ON_THE_FLY = frozenset(
     {
         "metaclip2_worldwide_l14_224",

@@ -454,8 +454,6 @@ class DetrModel(BaseModel):
             :class:`BaseModel` / :class:`keras.Model`.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "detr"
 
     def __init__(
@@ -578,11 +576,7 @@ class DETRDetect(BaseModel):
     See ``BaseModel.from_weights`` for the loading API.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = DetrConfig
-    # Weights load by Hub repo id, e.g. from_weights("zeromodels/detr-resnet-50"),
-    # via zm_config.json on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "detr"
 
     def __init__(
@@ -749,9 +743,7 @@ class DETRPanopticSegment(BaseModel):
             :class:`BaseModel`.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = DetrSegmentConfig
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "detr"
 
     def __init__(

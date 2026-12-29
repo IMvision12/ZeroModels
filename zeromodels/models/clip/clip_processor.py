@@ -16,7 +16,7 @@ class CLIPProcessor(BaseProcessor):
 
     Construction:
 
-    * ``CLIPProcessor.from_weights("clip_vit_base_16")``: zeromodels release.
+    * ``CLIPProcessor.from_weights("zeromodels/clip_vit_base_16")``: zeromodels release.
     * ``CLIPProcessor.from_weights("hf:openai/clip-vit-base-patch16")``: pulls the
       tokenizer files **and** builds the image processor from the HF repo.
     * ``CLIPProcessor(variant="clip_vit_base_16")``: build from a zeromodels variant

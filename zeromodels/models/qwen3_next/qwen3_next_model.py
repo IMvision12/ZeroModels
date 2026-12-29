@@ -5,8 +5,6 @@ from zeromodels.base import BaseGeneration, BaseModel, CausalMask, TiedHead
 from zeromodels.base.base_mixin import inference_scope
 
 from .qwen3_next_config import (
-    QWEN3_NEXT_CONFIG,
-    QWEN3_NEXT_WEIGHTS_URLS,
     Qwen3NextConfig,
 )
 from .qwen3_next_layers import Qwen3NextDecoderLayer, Qwen3NextRMSNorm
@@ -89,8 +87,6 @@ class Qwen3NextModel(BaseModel):
     HF_MODEL_TYPE = "qwen3_next"
     default_load_dtype = "bfloat16"
     config_class = Qwen3NextConfig
-    BASE_MODEL_CONFIG = QWEN3_NEXT_CONFIG
-    BASE_WEIGHT_CONFIG = QWEN3_NEXT_WEIGHTS_URLS
     output_logits = False
 
     def __init__(

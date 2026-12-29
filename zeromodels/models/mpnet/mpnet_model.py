@@ -233,7 +233,6 @@ class MPNetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS
@@ -379,7 +378,6 @@ class MPNetMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS
@@ -464,7 +462,6 @@ class MPNetSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS
@@ -558,7 +555,6 @@ class MPNetTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS
@@ -639,7 +635,6 @@ class MPNetQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS
@@ -707,7 +702,6 @@ class MPNetMultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mpnet"
     config_class = MPNetConfig
     HUB_REPO_SIBLINGS = MPNET_HUB_SIBLINGS

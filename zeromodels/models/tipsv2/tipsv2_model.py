@@ -130,8 +130,6 @@ class Tipsv2VisionModel(BaseModel):
     ``[0, 1]`` (the image processor rescales but does not normalize).
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Tipsv2Config
     HUB_REPO_SIBLINGS = TIPSV2_HUB_SIBLINGS
     HF_MODEL_TYPE = "tipsv2"
@@ -257,8 +255,6 @@ class Tipsv2TextModel(BaseModel):
     ``(B, L, hidden_dim)`` and ``pooler_output`` ``(B, hidden_dim)`` (masked mean).
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Tipsv2Config
     HUB_REPO_SIBLINGS = TIPSV2_HUB_SIBLINGS
     HF_MODEL_TYPE = "tipsv2"
@@ -388,8 +384,6 @@ class Tipsv2Model(BaseModel):
     and ``logits_per_text`` (each ``(B, B)``).
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Tipsv2Config
     HUB_REPO_SIBLINGS = TIPSV2_HUB_SIBLINGS
     HF_MODEL_TYPE = "tipsv2"

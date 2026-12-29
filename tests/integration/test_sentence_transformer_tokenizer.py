@@ -145,7 +145,9 @@ def test_portable_preprocessor_export_loads_again(
         tmp_path,
         {"zm_preprocessor.json": spec, "tokenizer.json": tokenizer_path},
     )
-    reloaded = ZMSentenceTransformerTokenizer.from_weights("example", revision=SHA)
+    reloaded = ZMSentenceTransformerTokenizer.from_weights(
+        "zeromodels/example", revision=SHA
+    )
     for key, expected in original(["Hello world", "hello"]).items():
         np.testing.assert_array_equal(
             ops.convert_to_numpy(reloaded(["Hello world", "hello"])[key]),

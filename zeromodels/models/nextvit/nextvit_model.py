@@ -592,7 +592,6 @@ class NextViTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = NextViTConfig
     HUB_REPO_SIBLINGS = NEXTVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -743,7 +742,6 @@ class NextViTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = NextViTConfig
     HUB_REPO_SIBLINGS = NEXTVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

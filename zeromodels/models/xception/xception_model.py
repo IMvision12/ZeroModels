@@ -484,7 +484,6 @@ class XceptionModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = XceptionConfig
     HUB_REPO_SIBLINGS = XCEPTION_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -627,7 +626,6 @@ class XceptionImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = XceptionConfig
     HUB_REPO_SIBLINGS = XCEPTION_HUB_SIBLINGS
     HF_MODEL_TYPE = None

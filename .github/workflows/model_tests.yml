@@ -91,6 +91,9 @@ jobs:
                  tests/integration/test_model_saving.py \
                  tests/integration/test_data_formats.py \
                  tests/integration/test_auto_registry.py \
+                 tests/integration/test_from_weights.py \
+                 tests/integration/test_weight_conversion.py \
+                 tests/zeroload \
                  --shard ${{ matrix.shard }} \
                  -v --durations=20 --cov=zeromodels --cov-append \
                  -m "not slow and not gpu"

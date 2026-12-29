@@ -1324,8 +1324,6 @@ class RFDetrModel(BaseModel):
     ``Roboflow/rf-detr-*`` checkpoints from the model Hub.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = None
 
     def __init__(
@@ -1521,21 +1519,15 @@ class RFDETRDetect(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     # Weights load by Hub repo id, e.g. from_weights("zeromodels/rfdetr-nano"),
     # via zm_config.json on the repo (no url table in the package).
     config_class = RFDetrConfig
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rf_detr"
 
     @classmethod
     def transfer_from_hf(cls, keras_model, state_dict):
         from .convert_rf_detr_hf_to_keras import transfer_rf_detr_weights
 
-        # RF-DETR's custom layers create their weights on the first call, so
-        # build the functional graph on a dummy input before assigning weights.
-        shape = [d if d is not None else 1 for d in keras_model.inputs[0].shape]
-        keras_model(ops.zeros(shape, dtype="float32"))
         transfer_rf_detr_weights(keras_model, state_dict)
 
     @classmethod
@@ -1826,17 +1818,13 @@ class RFDETRInstanceSegment(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = RFDetrSegmentConfig
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rf_detr"
 
     @classmethod
     def transfer_from_hf(cls, keras_model, state_dict):
         from .convert_rf_detr_hf_to_keras import transfer_rf_detr_seg_weights
 
-        shape = [d if d is not None else 1 for d in keras_model.inputs[0].shape]
-        keras_model(ops.zeros(shape, dtype="float32"))
         transfer_rf_detr_seg_weights(keras_model, state_dict)
 
     @classmethod

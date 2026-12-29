@@ -306,7 +306,6 @@ class PiTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PiTConfig
     HUB_REPO_SIBLINGS = PIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -469,7 +468,6 @@ class PiTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PiTConfig
     HUB_REPO_SIBLINGS = PIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

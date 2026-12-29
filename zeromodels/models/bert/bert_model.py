@@ -194,7 +194,6 @@ class BertModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -343,7 +342,6 @@ class BertMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -490,7 +488,6 @@ class BertSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -633,7 +630,6 @@ class BertTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -773,7 +769,6 @@ class BertNextSentencePredict(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -895,7 +890,6 @@ class BertQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS
@@ -1019,7 +1013,6 @@ class BertMultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "bert"
     config_class = BertConfig
     HUB_REPO_SIBLINGS = BERT_HUB_SIBLINGS

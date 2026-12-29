@@ -9,6 +9,7 @@ from zeromodels.base import (
     base_attention,
 )
 from zeromodels.base.base_mixin import inference_scope
+from zeromodels.base.quick_calls import quick_calls
 from zeromodels.models.qwen2.qwen2_layers import Qwen2DecoderLayer, Qwen2RMSNorm
 
 from .locateanything_config import LocateAnythingConfig
@@ -74,8 +75,6 @@ class LocateAnythingModel(BaseModel):
 
     HF_MODEL_TYPE = "locateanything"
     default_load_dtype = "bfloat16"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = LocateAnythingConfig
     HUB_REPO_SIBLINGS = frozenset(
         {"LocateAnythingModel", "LocateAnythingConditionalGenerate"}
@@ -489,7 +488,7 @@ class LocateAnythingConditionalGenerate(LocateAnythingModel):
             from contextlib import nullcontext
 
             grad_ctx = nullcontext()
-        with grad_ctx:
+        with grad_ctx, quick_calls():
             if vision_embeds is None and pixel_values is not None:
                 vision_embeds = self.get_image_features(pixel_values, image_grid_hws)
             return loop(

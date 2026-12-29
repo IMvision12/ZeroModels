@@ -207,10 +207,6 @@ class DeepseekVLModel(BaseModel):
     """
 
     HF_MODEL_TYPE = "deepseek_vl"
-    BASE_MODEL_CONFIG = None
-    # Weights load by Hub repo id, e.g. from_weights("zeromodels/deepseek_vl_1.3b_chat"),
-    # via zm_config.json on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     config_class = DeepseekVLConfig
     HUB_REPO_SIBLINGS = DEEPSEEK_VL_HUB_SIBLINGS
     output_logits = False

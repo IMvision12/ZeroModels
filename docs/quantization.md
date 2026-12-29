@@ -29,10 +29,14 @@ class. The rest of this page is the machinery they share.
 from zeromodels.models.qwen3 import Qwen3TextGenerate
 
 # load + quantize in one call
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int8")  # ~4x smaller
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4")  # ~8x smaller
 model = Qwen3TextGenerate.from_weights(
-    "qwen3-4b", quantization="fp8"
+    "zeromodels/qwen3-4b", quantization="int8"
+)  # ~4x smaller
+model = Qwen3TextGenerate.from_weights(
+    "zeromodels/qwen3-4b", quantization="int4"
+)  # ~8x smaller
+model = Qwen3TextGenerate.from_weights(
+    "zeromodels/qwen3-4b", quantization="fp8"
 )  # ~4x (torch/jax)
 
 # or quantize a model you already built/loaded
@@ -58,7 +62,7 @@ bare LLM/VLM variants, **and** `hf:` repos).
 is therefore about the **bf16** model, then drops to the quantized size:
 
 ```python
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization="int4")
 ```
 
 To load a checkpoint that does not fit in float at all, use a repo that ships **already
@@ -104,7 +108,7 @@ model = Qwen3TextGenerate.from_weights("<your-org>/qwen3-4b-int8")
 
 # Into a hand-built model, apply the quantizer first, then load_weights:
 model.save_weights("model.weights.h5")
-skeleton = Qwen3TextGenerate.from_weights("qwen3-4b", load_weights=False)
+skeleton = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", load_weights=False)
 skeleton = get_zm_quantizer({"quant_method": "int8"}).preprocess_model(skeleton)
 skeleton.load_weights("model.weights.h5")
 

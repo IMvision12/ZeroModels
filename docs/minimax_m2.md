@@ -6,8 +6,8 @@
 <code>from_weights("hf:&lt;org&gt;/&lt;repo&gt;")</code> downloads the original safetensors
 from the Hub and converts them in process on every load, because checkpoints this large are
 impractical to re-host.
-Pass <code>cache_converted=True</code> to keep the converted result and skip the download and
-conversion next time. See <a href="../loading_weights/">Loading Weights</a>.
+The download is cached, so the next load only reads the disk. Pass <code>stream=True</code> to
+load without a copy on disk. See <a href="../loading_weights/">Loading Weights</a>.
 </div>
 
 MiniMax's M2 Mixture-of-Experts LLM, ported to pure Keras 3. Unlike

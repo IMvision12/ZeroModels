@@ -384,7 +384,6 @@ class MobileNetV4Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileNetV4Config
     HUB_REPO_SIBLINGS = MOBILENETV4_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -516,7 +515,6 @@ class MobileNetV4ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileNetV4Config
     HUB_REPO_SIBLINGS = MOBILENETV4_HUB_SIBLINGS
     HF_MODEL_TYPE = None

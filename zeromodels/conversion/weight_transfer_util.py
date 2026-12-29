@@ -32,6 +32,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import re
+import sys
 from collections import Counter
 from enum import Enum
 from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Union
@@ -160,10 +161,10 @@ class WeightMismatchError(Exception):
 def validate_input_weights(
     keras_weight: Any, torch_weight: Union[np.ndarray, torch.Tensor]
 ) -> Tuple[np.ndarray, Tuple[int, ...], Tuple[int, ...]]:
-    import torch
-
-    # Ensure torch_weight is numpy array
-    if isinstance(torch_weight, torch.Tensor):
+    # Whoever passes a torch tensor has imported torch. Doing that here would add
+    # seconds to every load on JAX and TensorFlow.
+    torch = sys.modules.get("torch")
+    if torch is not None and isinstance(torch_weight, torch.Tensor):
         torch_weight = torch_weight.numpy()
 
     keras_shape = keras_weight.shape
@@ -504,15 +505,14 @@ def compare_keras_torch_names(
     Raises:
         WeightMismatchError: When weights don't match and detailed error information
     """
-    import torch
 
     def _format_mismatch(error_type: str, details: str) -> str:
         return (
             f"Weight Mismatch Detected:\n"
             f"  Keras name: {keras_name}\n"
             f"  Torch name: {torch_name}\n"
-            f"  Keras shape: {keras_weights_np.shape}\n"
-            f"  Torch shape: {torch_weights_np.shape}\n"
+            f"  Keras shape: {keras_shape}\n"
+            f"  Torch shape: {torch_shape}\n"
             f"  Type: {error_type}\n"
             f"  Details: {details}\n"
             f"{'-' * 50}"
@@ -524,17 +524,10 @@ def compare_keras_torch_names(
             print(message)
         return False
 
-    keras_weights_np = (
-        keras_weights.numpy() if hasattr(keras_weights, "numpy") else keras_weights
-    )
-    torch_weights_np = (
-        torch_weights.detach().cpu().numpy()
-        if isinstance(torch_weights, torch.Tensor)
-        else torch_weights
-    )
-
-    keras_size = np.prod(keras_weights_np.shape)
-    torch_size = np.prod(torch_weights_np.shape)
+    # Shapes alone, unless asked: during a load the values are not there yet.
+    keras_shape, torch_shape = tuple(keras_weights.shape), tuple(torch_weights.shape)
+    keras_size = np.prod(keras_shape)
+    torch_size = np.prod(torch_shape)
 
     if keras_size != torch_size:
         if (
@@ -549,8 +542,8 @@ def compare_keras_torch_names(
 
         return _handle_mismatch(
             "shape",
-            f"Element count mismatch: Keras={keras_size} ({keras_weights_np.shape}), "
-            f"Torch={torch_size} ({torch_weights_np.shape})",
+            f"Element count mismatch: Keras={keras_size} ({keras_shape}), "
+            f"Torch={torch_size} ({torch_shape})",
         )
 
     weight_type = WeightType.find_weight_type(keras_name)
@@ -563,6 +556,16 @@ def compare_keras_torch_names(
             )
 
     if check_values:
+        import torch
+
+        keras_weights_np = (
+            keras_weights.numpy() if hasattr(keras_weights, "numpy") else keras_weights
+        )
+        torch_weights_np = (
+            torch_weights.detach().cpu().numpy()
+            if isinstance(torch_weights, torch.Tensor)
+            else torch_weights
+        )
         try:
             if not np.allclose(
                 keras_weights_np, torch_weights_np, rtol=rtol, atol=atol

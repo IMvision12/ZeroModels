@@ -273,7 +273,7 @@ class MetaClip2VisionModel(BaseModel):
 
     Construction:
 
-    >>> MetaClip2VisionModel.from_weights("metaclip2_worldwide_b32_224")
+    >>> MetaClip2VisionModel.from_weights("zeromodels/metaclip2_worldwide_b32_224")
     >>> MetaClip2VisionModel.from_weights("hf:facebook/metaclip-2-worldwide-b32")
 
     Loading from a full MetaCLIP 2 checkpoint silently ignores the
@@ -301,8 +301,6 @@ class MetaClip2VisionModel(BaseModel):
         name: Model name. Defaults to ``"MetaClip2VisionModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MetaClip2Config
     HUB_REPO_SIBLINGS = METACLIP2_HUB_SIBLINGS
     HF_MODEL_TYPE = "metaclip_2"
@@ -442,7 +440,7 @@ class MetaClip2TextModel(BaseModel):
 
     Construction:
 
-    >>> MetaClip2TextModel.from_weights("metaclip2_worldwide_b32_224")
+    >>> MetaClip2TextModel.from_weights("zeromodels/metaclip2_worldwide_b32_224")
     >>> MetaClip2TextModel.from_weights("hf:facebook/metaclip-2-worldwide-b32")
 
     Loading from a full MetaCLIP 2 checkpoint silently ignores the
@@ -467,8 +465,6 @@ class MetaClip2TextModel(BaseModel):
         name: Model name. Defaults to ``"MetaClip2TextModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MetaClip2Config
     HUB_REPO_SIBLINGS = METACLIP2_HUB_SIBLINGS
     HF_MODEL_TYPE = "metaclip_2"
@@ -616,8 +612,6 @@ class MetaClip2Model(BaseModel):
       - https://huggingface.co/docs/transformers/model_doc/metaclip_2
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MetaClip2Config
     HUB_REPO_SIBLINGS = METACLIP2_HUB_SIBLINGS
     HF_MODEL_TYPE = "metaclip_2"
@@ -803,12 +797,10 @@ class MetaClip2ZeroShotClassify(BaseModel):
     then a learnable ``logit_scale`` temperature on the cosine-similarity
     matrix. Output is the ``(B, B)`` image-vs-text similarity logits.
 
-    >>> MetaClip2ZeroShotClassify.from_weights("metaclip2_worldwide_b32_224")
+    >>> MetaClip2ZeroShotClassify.from_weights("zeromodels/metaclip2_worldwide_b32_224")
     >>> MetaClip2ZeroShotClassify.from_weights("hf:facebook/metaclip-2-worldwide-b32")
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MetaClip2Config
     HUB_REPO_SIBLINGS = METACLIP2_HUB_SIBLINGS
     HF_MODEL_TYPE = "metaclip_2"
@@ -939,8 +931,6 @@ class MetaClip2ImageClassify(BaseModel):
     ``num_classes`` logits.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MetaClip2Config
     HUB_REPO_SIBLINGS = METACLIP2_HUB_SIBLINGS
     HF_MODEL_TYPE = "metaclip_2"

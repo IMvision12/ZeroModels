@@ -175,10 +175,6 @@ class JanusModel(BaseModel):
 
     HF_MODEL_TYPE = "janus"
     default_load_dtype = "bfloat16"  # official Janus-Pro checkpoints are bf16
-    BASE_MODEL_CONFIG = None
-    # Weights load by Hub repo id, e.g. from_weights("zeromodels/janus_pro_1b"),
-    # via zm_config.json on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     config_class = JanusConfig
     HUB_REPO_SIBLINGS = JANUS_HUB_SIBLINGS
     output_logits = False

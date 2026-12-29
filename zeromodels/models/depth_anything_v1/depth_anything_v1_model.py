@@ -665,8 +665,6 @@ class DepthAnythingV1Model(BaseModel):
           Unlabeled Data <https://arxiv.org/abs/2401.10891>`_
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "depth_anything"
 
     @classmethod
@@ -831,8 +829,6 @@ class DepthAnythingV1DepthEstimation(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DepthAnythingV1Config
     HF_MODEL_TYPE = "depth_anything"
 

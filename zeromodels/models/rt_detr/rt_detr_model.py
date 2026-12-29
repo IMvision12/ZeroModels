@@ -1104,8 +1104,6 @@ class RTDetrModel(BaseModel):
           <https://arxiv.org/abs/2304.08069>`_
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rt_detr"
 
     def __init__(
@@ -1313,9 +1311,7 @@ class RTDETRDetect(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = RTDetrConfig
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rt_detr"
 
     def __init__(

@@ -487,7 +487,7 @@ def _assert_pixels_match(name, leg, ours_px, hf_px, atol=1e-4):
 def test_image_processor_three_way_parity(name, data_format):
     """HF reference vs BOTH zeromodels construction paths: ``from_hf(repo)``
     (the preprocessor_config.json mapper) and the native ``Cls()`` defaults
-    (what ``from_weights(variant)`` uses), in both data formats (the HF
+    (what ``from_weights(repo)`` uses), in both data formats (the HF
     channels-first reference is transposed for comparison)."""
     skip_if_tf_cpu_channels_first(data_format)
     module, cls_name, repo, side, native_matches = FROM_HF_SPECS[name]

@@ -985,9 +985,7 @@ class SAM3Model(BaseModel):
         - SAM 3: https://arxiv.org/abs/2511.16719
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = Sam3Config
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "sam3"
 
     @classmethod

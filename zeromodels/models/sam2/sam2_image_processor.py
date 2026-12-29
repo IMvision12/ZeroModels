@@ -377,7 +377,7 @@ def SAM2GenerateMasks(
         ```python
         from zeromodels.models.sam2 import SAM2PromptableSegment, SAM2GenerateMasks
 
-        model = SAM2PromptableSegment.from_weights("sam2_hiera_tiny")
+        model = SAM2PromptableSegment.from_weights("zeromodels/sam2_hiera_tiny")
         out = SAM2GenerateMasks(model, "photo.jpg", points_per_side=16)
         print(len(out["masks"]), "masks found")
         ```

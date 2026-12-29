@@ -55,7 +55,7 @@ class MetaClip2Mt5Tokenizer(BaseTokenizer):
 
     Example:
         >>> from zeromodels.models.metaclip2 import MetaClip2Mt5Tokenizer
-        >>> tok = MetaClip2Mt5Tokenizer.from_weights("metaclip2_mt5_worldwide_s16_224")
+        >>> tok = MetaClip2Mt5Tokenizer.from_weights("zeromodels/metaclip2_mt5_worldwide_s16_224")
         >>> out = tok(["A photo of a cat."])
         >>> out["token_ids"].shape       # (1, 77)
         >>> out["padding_mask"].shape    # (1, 77)

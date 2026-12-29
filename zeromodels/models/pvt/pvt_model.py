@@ -139,7 +139,6 @@ class PvtModel(BaseModel):
         ImageNet normalization. Defaults describe PVT-Tiny.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PvtConfig
     HUB_REPO_SIBLINGS = PVT_HUB_SIBLINGS
     HF_MODEL_TYPE = "pvt"
@@ -255,7 +254,6 @@ class PvtImageClassify(BaseModel):
         head-specific; all other args forward to :class:`PvtModel`.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = PvtConfig
     HUB_REPO_SIBLINGS = PVT_HUB_SIBLINGS
     HF_MODEL_TYPE = "pvt"

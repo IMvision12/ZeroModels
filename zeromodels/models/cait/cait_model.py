@@ -295,7 +295,6 @@ class CaiTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = CaiTConfig
     HUB_REPO_SIBLINGS = CAIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -436,7 +435,6 @@ class CaiTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = CaiTConfig
     HUB_REPO_SIBLINGS = CAIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

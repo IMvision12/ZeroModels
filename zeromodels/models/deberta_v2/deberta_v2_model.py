@@ -205,7 +205,6 @@ class DebertaV2Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS
@@ -385,7 +384,6 @@ class DebertaV2MaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS
@@ -474,7 +472,6 @@ class DebertaV2SequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS
@@ -589,7 +586,6 @@ class DebertaV2TokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS
@@ -696,7 +692,6 @@ class DebertaV2QnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS
@@ -780,7 +775,6 @@ class DebertaV2MultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deberta-v2"
     config_class = DebertaV2Config
     HUB_REPO_SIBLINGS = DEBERTA_V2_HUB_SIBLINGS

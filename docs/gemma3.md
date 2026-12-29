@@ -29,19 +29,19 @@ See also [gemma.md](gemma.md), [gemma2.md](gemma2.md), [gemma4.md](gemma4.md).
 
 ## Variants
 
-Load any of these with `from_weights("<variant>")`. `-pt` is the pretrained (base)
+Load any of these with `from_weights("zeromodels/<variant>")`. `-pt` is the pretrained (base)
 checkpoint, `-it` is instruction-tuned (use the chat template).
 
 | Variant | Hub | Vision |
 |---|---|---|
-| `gemma-3-1b-pt` | [`google/gemma-3-1b-pt`](https://huggingface.co/google/gemma-3-1b-pt) | text only |
-| `gemma-3-1b-it` | [`google/gemma-3-1b-it`](https://huggingface.co/google/gemma-3-1b-it) | text only |
-| `gemma-3-4b-pt` | [`google/gemma-3-4b-pt`](https://huggingface.co/google/gemma-3-4b-pt) | yes |
-| `gemma-3-4b-it` | [`google/gemma-3-4b-it`](https://huggingface.co/google/gemma-3-4b-it) | yes |
-| `gemma-3-12b-pt` | [`google/gemma-3-12b-pt`](https://huggingface.co/google/gemma-3-12b-pt) | yes |
-| `gemma-3-12b-it` | [`google/gemma-3-12b-it`](https://huggingface.co/google/gemma-3-12b-it) | yes |
-| `gemma-3-27b-pt` | [`google/gemma-3-27b-pt`](https://huggingface.co/google/gemma-3-27b-pt) | yes |
-| `gemma-3-27b-it` | [`google/gemma-3-27b-it`](https://huggingface.co/google/gemma-3-27b-it) | yes |
+| `gemma-3-1b-pt` | [`zeromodels/gemma-3-1b-pt`](https://huggingface.co/zeromodels/gemma-3-1b-pt) | text only |
+| `gemma-3-1b-it` | [`zeromodels/gemma-3-1b-it`](https://huggingface.co/zeromodels/gemma-3-1b-it) | text only |
+| `gemma-3-4b-pt` | [`zeromodels/gemma-3-4b-pt`](https://huggingface.co/zeromodels/gemma-3-4b-pt) | yes |
+| `gemma-3-4b-it` | [`zeromodels/gemma-3-4b-it`](https://huggingface.co/zeromodels/gemma-3-4b-it) | yes |
+| `gemma-3-12b-pt` | [`zeromodels/gemma-3-12b-pt`](https://huggingface.co/zeromodels/gemma-3-12b-pt) | yes |
+| `gemma-3-12b-it` | [`zeromodels/gemma-3-12b-it`](https://huggingface.co/zeromodels/gemma-3-12b-it) | yes |
+| `gemma-3-27b-pt` | [`zeromodels/gemma-3-27b-pt`](https://huggingface.co/zeromodels/gemma-3-27b-pt) | yes |
+| `gemma-3-27b-it` | [`zeromodels/gemma-3-27b-it`](https://huggingface.co/zeromodels/gemma-3-27b-it) | yes |
 
 ## API
 
@@ -182,8 +182,8 @@ os.environ["KERAS_BACKEND"] = "torch"  # or "jax" / "tensorflow"
 
 from zeromodels.models.gemma3 import Gemma3TextGenerate, Gemma3Tokenizer
 
-model = Gemma3TextGenerate.from_weights("gemma-3-1b-it")
-tokenizer = Gemma3Tokenizer.from_weights("gemma-3-1b-it")
+model = Gemma3TextGenerate.from_weights("zeromodels/gemma-3-1b-it")
+tokenizer = Gemma3Tokenizer.from_weights("zeromodels/gemma-3-1b-it")
 
 inputs = tokenizer(
     [{"role": "user", "content": "Explain rotary embeddings in one sentence."}]
@@ -201,8 +201,8 @@ Use `Gemma3Processor` with a 4B or larger variant:
 from PIL import Image
 from zeromodels.models.gemma3 import Gemma3ConditionalGenerate, Gemma3Processor
 
-model = Gemma3ConditionalGenerate.from_weights("gemma-3-4b-it")
-processor = Gemma3Processor.from_weights("gemma-3-4b-it")
+model = Gemma3ConditionalGenerate.from_weights("zeromodels/gemma-3-4b-it")
+processor = Gemma3Processor.from_weights("zeromodels/gemma-3-4b-it")
 
 image = Image.open("photo.jpg")
 inputs = processor(
@@ -241,7 +241,7 @@ for text in tokenizer.batch_decode(outputs):
 ```python
 from zeromodels.models.gemma3 import Gemma3Model
 
-backbone = Gemma3Model.from_weights("gemma-3-1b-pt")
+backbone = Gemma3Model.from_weights("zeromodels/gemma-3-1b-pt")
 hidden = backbone(inputs)["last_hidden_state"]  # (batch, seq, embed_dim)
 ```
 
@@ -258,6 +258,6 @@ The 12B and 27B checkpoints benefit from bf16 or weight-only quantization. See
 
 ```python
 model = Gemma3ConditionalGenerate.from_weights(
-    "gemma-3-27b-it", quantization="int8", load_dtype="bfloat16"
+    "zeromodels/gemma-3-27b-it", quantization="int8", load_dtype="bfloat16"
 )
 ```

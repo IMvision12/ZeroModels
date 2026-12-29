@@ -175,10 +175,6 @@ class ZMDiffusionTokenizer(BaseTokenizer):
         return cls(**config)
 
     @classmethod
-    def from_variant(cls, variant, /, **kwargs):
-        return cls.from_hub_repo(f"zeromodels/{variant}", **kwargs)
-
-    @classmethod
     def from_hf(cls, repo, **kwargs):
         raise NotImplementedError(
             "On-the-fly `hf:` loading is not supported for diffusion models: use "

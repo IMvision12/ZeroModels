@@ -53,7 +53,7 @@ class Qwen2Model(BaseModel):
     forward is a static graph over ``input_ids`` / ``attention_mask``. Returns
     ``last_hidden_state``; use :class:`Qwen2TextGenerate` for logits / text.
 
-        model = Qwen2Model.from_weights("qwen2-0.5b-instruct")
+        model = Qwen2Model.from_weights("zeromodels/qwen2-0.5b-instruct")
         out = model({"input_ids": ids, "attention_mask": mask})["last_hidden_state"]
 
     Args:
@@ -222,7 +222,7 @@ class Qwen2TextGenerate(Qwen2Model, BaseGeneration):
     ``call_with_cache`` (one compiled decode step). Constructor ``Args`` are
     inherited from :class:`Qwen2Model`.
 
-        gen = Qwen2TextGenerate.from_weights("qwen2-0.5b-instruct")
+        gen = Qwen2TextGenerate.from_weights("zeromodels/qwen2-0.5b-instruct")
         ids = gen.generate(tokenizer(messages)["input_ids"])
     """
 

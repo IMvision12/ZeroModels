@@ -393,8 +393,6 @@ class EoMTModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "eomt"
 
     @classmethod
@@ -546,12 +544,7 @@ class EoMTUniversalSegment(BaseModel):
         See :class:`EoMTModel` for the remaining args.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = EoMTConfig
-    # Weights load by Hub repo id, e.g.
-    # from_weights("zeromodels/eomt_large_coco_panoptic_640"), via zm_config.json
-    # on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "eomt"
 
     @classmethod

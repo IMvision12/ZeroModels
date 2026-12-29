@@ -61,8 +61,8 @@ classes each model exports.
 ## Loading Weights
 
 Every model and preprocessor inherits these classmethods. What each source actually does
-(Hub Keras repos, bare-variant on-the-fly conversion, `hf:` conversion, and caching) is
-covered in [Loading Weights](loading_weights.md).
+(Hub Keras repos, `hf:` conversion, and streaming) is covered in
+[Loading Weights](loading_weights.md).
 
 ### from_weights
 
@@ -74,7 +74,8 @@ Model.from_weights(
     attn_implementation=None,
     quantization=None,
     load_dtype=None,
-    cache_converted=False,
+    stream=None,
+    ready_file=None,
     **kwargs,
 )
 ```
@@ -83,32 +84,32 @@ The one entry point you normally use. It dispatches on `identifier`:
 
 - `"org/repo"` (for example `"zeromodels/segformer_b0_ade_512"`) → Hub Keras via
   `zm_config.json`
-- a bare variant (for example `"qwen3-4b"`) → on-the-fly conversion from an upstream
-  `hf_id`
-- `"hf:org/repo"` → convert any compatible Hub checkpoint
+- `"hf:org/repo"` → convert any compatible Hub checkpoint while it loads
+
+Anything else, such as a name with no `/`, raises a `ValueError`.
 
 **Parameters**
 
-- **identifier** (`str`): a Hub Keras repo (`"zeromodels/segformer_b0_ade_512"`), a bare
-  LLM/VLM variant (`"qwen3-4b"`), or an `hf:`-prefixed Hub repo
-  (`"hf:nvidia/segformer-b0-finetuned-ade-512-512"`).
+- **identifier** (`str`): a Hub Keras repo (`"zeromodels/segformer_b0_ade_512"`) or an
+  `hf:`-prefixed Hub repo (`"hf:nvidia/segformer-b0-finetuned-ade-512-512"`).
 - **load_weights** (`bool`, *optional*, defaults to `True`): set `False` to build the architecture with random initialization.
 - **skip_mismatch** (`bool`, *optional*, defaults to `False`): skip weights whose shapes disagree instead of raising, for partially compatible fine-tunes.
 - **attn_implementation** (`str`, *optional*): attention kernel to use, see [`fused_attention`](#fused_attention).
 - **quantization** (`str`, *optional*): quantize while loading, for example `"int8"`. The model builds at `load_dtype` and quantizes after. See [Quantization](quantization.md).
 - **load_dtype** (`str`, *optional*): cast weights on load, typically `"bfloat16"`.
-- **cache_converted** (`bool`, *optional*, defaults to `False`): keep the converted Keras weights so the next conversion load skips work.
+- **stream** (`bool`, *optional*): how an `hf:` id is read. `None` downloads the checkpoint to the Hugging Face cache first, or streams it when the disk has no room for it. `True` always streams it from the Hub into the model without writing to disk, `False` never does. See [Caching](loading_weights.md#caching).
+- **ready_file** (`bool`, *optional*): for `hf:` ids on JAX and TensorFlow. `None` keeps the converted model on disk when the model is on the CPU and the disk has room, so that later loads take seconds. `False` never does, `True` always does. See [Ready files](loading_weights.md#ready-files).
 - **kwargs**: forwarded to the constructor, so `image_size=448` or `as_backbone=True` go here.
 
 ```python
 model = SegFormerSemanticSegment.from_weights("zeromodels/segformer_b0_ade_512")
 model = SegFormerSemanticSegment.from_weights("hf:<user>/my-finetune")
 model = Qwen3TextGenerate.from_weights(
-    "qwen3-8b", load_dtype="bfloat16", quantization="int8"
+    "zeromodels/qwen3-8b", load_dtype="bfloat16", quantization="int8"
 )
 ```
 
-### from_hub_repo, from_variant, and from_hf
+### from_hub_repo and from_hf
 
 ```python
 Model.from_hub_repo(
@@ -118,26 +119,18 @@ Model.from_hub_repo(
     **kwargs,
 )
 
-Model.from_variant(
-    variant,
-    load_weights=True,
-    skip_mismatch=False,
-    quantization=None,
-    **kwargs,
-)
-
 Model.from_hf(
     hf_id,
     load_weights=True,
     variant=None,
     skip_mismatch=False,
-    quantization=None,
     **kwargs,
 )
 ```
 
-The three halves `from_weights` dispatches to. Call them directly only when you want to be
-explicit about the source. `from_hub_repo` reads `zm_config.json` (and optionally
+The two halves `from_weights` dispatches to. Call them directly only when you want to be
+explicit about the source. Only `from_weights` takes `quantization`, `load_dtype`, `stream`
+and `ready_file`. `from_hub_repo` reads `zm_config.json` (and optionally
 `zm_preprocessor.json` for processors). `from_hf` reads the repo's `config.json`, so a
 fine-tune with a different class count or vocabulary needs no extra arguments.
 
@@ -151,8 +144,8 @@ fine-tune with a different class count or vocabulary needs no extra arguments.
 model.quantize(mode=None, config=None, filters=None, **kwargs)
 ```
 
-Quantize an already-built model in place. Passing `quantization=` to `from_weights` is
-usually better, since it avoids materializing float weights first. See
+Quantize an already-built model in place. Passing `quantization=` to `from_weights` does
+the same right after the load. See
 [Quantization](quantization.md).
 
 ## Generation
@@ -199,6 +192,13 @@ model.generate(prompt_ids, max_new_tokens=64)  # greedy, deterministic
 model.generate(prompt_ids, sampler=TopKSampler(k=50))  # sampled, varies each call
 model.generate(prompt_ids, sampler=TopKSampler(k=50), seed=42)  # sampled, reproducible
 ```
+
+**Speed.** On JAX and TensorFlow the first call compiles the decode loop, so it takes longer
+than the next ones. A new prompt length or `max_new_tokens` compiles again. PyTorch runs the
+layers one by one, without a wait. While it generates, each layer goes through the checks of
+Keras once and not for every token. This does not change the output, and there is nothing to
+turn on. Hooks, masks and mixed precision work as always, but a layer that has them does not
+get faster.
 
 ### Samplers
 
@@ -317,7 +317,7 @@ the schedules (betas, `alphas_cumprod`, sigmas, timesteps) match diffusers to th
 ## Preprocessing
 
 All preprocessors share `PreprocessorMixin`, so they also get `from_weights`,
-`from_hub_repo`, `from_variant`, and `from_hf`.
+`from_hub_repo`, and `from_hf`.
 
 ### BaseTokenizer
 

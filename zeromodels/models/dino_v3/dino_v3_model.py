@@ -242,8 +242,6 @@ class DinoV3ViTModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DinoV3ViTConfig
     HF_MODEL_TYPE = "dinov3_vit"
 
@@ -460,8 +458,6 @@ class DinoV3ConvNeXtModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DinoV3ConvNeXtConfig
     HF_MODEL_TYPE = "dinov3_convnext"
 

@@ -313,8 +313,6 @@ class Tipsv2DptBase(BaseModel):
     """
 
     TASKS = ()
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Tipsv2DptConfig
     HF_MODEL_TYPE = "tipsv2_dpt"
     HUB_REPO_SIBLINGS = TIPSV2_DPT_HUB_SIBLINGS

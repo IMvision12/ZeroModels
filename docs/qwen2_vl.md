@@ -42,7 +42,7 @@ license.
 
 Upstream Qwen safetensors also load directly via the `hf:` prefix, e.g.
 `from_weights("hf:Qwen/Qwen2-VL-7B-Instruct")`, which converts them in process (pass
-`cache_converted=True` to keep the result). See [Loading Weights](loading_weights.md).
+`stream=True` to load without a copy on disk). See [Loading Weights](loading_weights.md).
 
 ## API
 
