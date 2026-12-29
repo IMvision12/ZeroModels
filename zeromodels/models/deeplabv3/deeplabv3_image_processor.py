@@ -40,7 +40,7 @@ class DeepLabV3ImageProcessor(BaseImageProcessor):
             DeepLabV3ImageProcessor, DeepLabV3SemanticSegment,
         )
 
-        model = DeepLabV3SemanticSegment.from_weights("deeplabv3_resnet50_coco_voc")
+        model = DeepLabV3SemanticSegment.from_weights("zeromodels/deeplabv3_resnet50_coco_voc")
         processor = DeepLabV3ImageProcessor()
         pixels = processor("photo.jpg")["pixel_values"]
         output = model(pixels, training=False)
@@ -155,7 +155,7 @@ def deeplabv3_post_process_semantic_segmentation(
             deeplabv3_post_process_semantic_segmentation,
         )
 
-        model = DeepLabV3SemanticSegment.from_weights("deeplabv3_resnet50_coco_voc")
+        model = DeepLabV3SemanticSegment.from_weights("zeromodels/deeplabv3_resnet50_coco_voc")
         pixels = DeepLabV3ImageProcessor()("photo.jpg")["pixel_values"]
         output = model(pixels, training=False)
         result = deeplabv3_post_process_semantic_segmentation(

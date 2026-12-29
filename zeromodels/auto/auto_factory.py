@@ -10,10 +10,10 @@ class:
     from zeromodels import AutoZModel, AutoZMTokenizer
     from zeromodels.auto import AutoZMDetect
 
-    backbone  = AutoZModel.from_weights("zeromodels/bert-base-uncased")   # -> BertModel
+    backbone  = AutoZModel.from_weights("zeromodels/bert_base_uncased")   # -> BertModel
     detector  = AutoZMDetect.from_weights("zeromodels/detr-resnet-50")    # -> DETRDetect
     detector  = AutoZMDetect.from_weights("hf:facebook/detr-resnet-50")   # -> DETRDetect
-    tokenizer = AutoZMTokenizer.from_weights("zeromodels/bert-base-uncased")
+    tokenizer = AutoZMTokenizer.from_weights("zeromodels/bert_base_uncased")
 
 The classes are named ``AutoZM*`` (``AutoZModel`` for the backbone) so they never collide
 with the transformers ``AutoModel`` / ``AutoTokenizer`` / ... when both libraries are
@@ -41,9 +41,8 @@ def read_model_type(identifier):
     """Return ``(model_type, source)`` for a repo identifier -- the autodetect core.
 
     ``source`` is ``"hf"`` for an ``hf:org/repo`` id (read from ``config.json``) or
-    ``"zm"`` for a zeromodels ``org/repo`` id (read from ``zm_config.json``). A bare
-    variant string (no ``/``) has no remote config to read, so it is rejected with a
-    message pointing at the concrete class.
+    ``"zm"`` for a zeromodels ``org/repo`` id (read from ``zm_config.json``). Anything
+    without a ``/`` is not a repo, and is rejected.
     """
     config, source = _load_repo_config(identifier)
     model_type = config.get("model_type")
@@ -65,8 +64,7 @@ def _load_repo_config(identifier):
     """Fetch a repo's config dict + source: ``config.json`` for an ``hf:org/repo`` id
     (source ``"hf"``), ``zm_config.json`` for a zeromodels ``org/repo`` (``"zm"``).
 
-    Raises for a bare variant (no ``/`` and no ``hf:`` prefix): there is no remote
-    config to read.
+    Raises for anything without a ``/``: that is not a repo, so it has no config.
     """
     if identifier.startswith(_HF_PREFIX):
         from huggingface_hub import hf_hub_download
@@ -90,10 +88,8 @@ def _load_repo_config(identifier):
         return (load_zm_config(identifier.rstrip("/")) or {}), "zm"
 
     raise ValueError(
-        f"Auto*.from_weights needs a repo id ('org/repo' or 'hf:org/repo'), got the "
-        f"bare variant {identifier!r}. Auto detection reads model_type from the repo's "
-        f"config; a variant has no repo. Use the concrete class, e.g. "
-        f"SomeModel.from_weights({identifier!r})."
+        f"Auto*.from_weights({identifier!r}) needs a repo id: 'zeromodels/<name>' for "
+        f"weights in Keras format, or 'hf:<org>/<repo>' for any other Hugging Face repo."
     )
 
 

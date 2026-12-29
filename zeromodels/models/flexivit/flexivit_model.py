@@ -54,7 +54,6 @@ class FlexiViTModel(ViTModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = FlexiViTConfig
     HUB_REPO_SIBLINGS = FLEXIVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -169,7 +168,6 @@ class FlexiViTImageClassify(ViTImageClassify):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = FlexiViTConfig
     HUB_REPO_SIBLINGS = FLEXIVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

@@ -25,6 +25,17 @@ pip install -e ".[test]"
 | `gpu` | GPU-marked tests only | torch + tf |
 | `gpu-all` | **Full test suite on GPU** (torch + tf) | torch, tf |
 
+## Weight conversion
+
+`tests/zeroload` tests the engine behind `from_weights("hf:...")`, and
+`tests/integration/test_weight_conversion.py` loads a tiny version of every model with
+it. Neither needs the network.
+
+```bash
+pytest tests/zeroload tests/integration/test_weight_conversion.py -k "not every_model"
+pytest tests/integration/test_weight_conversion.py -k "every_model and Qwen3"
+```
+
 ## CI/CD (automatic, CPU)
 
 | Job | Backends | Trigger |

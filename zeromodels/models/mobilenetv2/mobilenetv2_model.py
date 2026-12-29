@@ -293,7 +293,6 @@ class MobileNetV2Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileNetV2Config
     HUB_REPO_SIBLINGS = MOBILENETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -427,7 +426,6 @@ class MobileNetV2ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileNetV2Config
     HUB_REPO_SIBLINGS = MOBILENETV2_HUB_SIBLINGS
     HF_MODEL_TYPE = None

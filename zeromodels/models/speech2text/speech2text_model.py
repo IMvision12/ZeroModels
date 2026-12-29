@@ -269,7 +269,7 @@ class Speech2TextModel(BaseModel):
 
     Construction:
 
-    >>> Speech2TextModel.from_weights("s2t-small-librispeech-asr")
+    >>> Speech2TextModel.from_weights("zeromodels/s2t-small-librispeech-asr")
     >>> Speech2TextModel.from_weights("hf:facebook/s2t-small-librispeech-asr")
 
     .. note::
@@ -300,8 +300,6 @@ class Speech2TextModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Speech2TextConfig
     HUB_REPO_SIBLINGS = SPEECH2TEXT_HUB_SIBLINGS
     HF_MODEL_TYPE = "speech_to_text"
@@ -483,8 +481,8 @@ class Speech2TextConditionalGenerate(Speech2TextModel, BaseSeq2SeqGeneration):
 
     .. code-block:: python
 
-        model = Speech2TextConditionalGenerate.from_weights("s2t-small-librispeech-asr")
-        processor = Speech2TextProcessor.from_weights("s2t-small-librispeech-asr")
+        model = Speech2TextConditionalGenerate.from_weights("zeromodels/s2t-small-librispeech-asr")
+        processor = Speech2TextProcessor.from_weights("zeromodels/s2t-small-librispeech-asr")
         text = model.generate(audio, processor)
     """
 

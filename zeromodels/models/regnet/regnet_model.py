@@ -257,7 +257,6 @@ class RegNetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = RegNetConfig
     HUB_REPO_SIBLINGS = REGNET_HUB_SIBLINGS
     HF_MODEL_TYPE = "regnet"
@@ -405,7 +404,6 @@ class RegNetImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = RegNetConfig
     HUB_REPO_SIBLINGS = REGNET_HUB_SIBLINGS
     HF_MODEL_TYPE = "regnet"

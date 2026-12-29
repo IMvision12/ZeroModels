@@ -45,7 +45,7 @@ class SigLIP2VisionModel(SigLIPVisionModel):
 
     Construction:
 
-    >>> SigLIP2VisionModel.from_weights("siglip2_base_p16_224")
+    >>> SigLIP2VisionModel.from_weights("zeromodels/siglip2_base_p16_224")
     >>> SigLIP2VisionModel.from_weights("hf:google/siglip2-base-patch16-224")
 
     Reference:
@@ -59,8 +59,6 @@ class SigLIP2VisionModel(SigLIPVisionModel):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Siglip2Config
     HUB_REPO_SIBLINGS = SIGLIP2_HUB_SIBLINGS
 
@@ -94,7 +92,7 @@ class SigLIP2TextModel(SigLIPTextModel):
 
     Construction:
 
-    >>> SigLIP2TextModel.from_weights("siglip2_base_p16_224")
+    >>> SigLIP2TextModel.from_weights("zeromodels/siglip2_base_p16_224")
     >>> SigLIP2TextModel.from_weights("hf:google/siglip2-base-patch16-224")
 
     Reference:
@@ -106,8 +104,6 @@ class SigLIP2TextModel(SigLIPTextModel):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Siglip2Config
     HUB_REPO_SIBLINGS = SIGLIP2_HUB_SIBLINGS
 
@@ -140,7 +136,7 @@ class SigLIP2Model(SigLIPModel):
 
     Construction:
 
-    >>> SigLIP2Model.from_weights("siglip2_base_p16_224")
+    >>> SigLIP2Model.from_weights("zeromodels/siglip2_base_p16_224")
     >>> SigLIP2Model.from_weights("hf:google/siglip2-base-patch16-224")
 
     Reference:
@@ -154,8 +150,6 @@ class SigLIP2Model(SigLIPModel):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Siglip2Config
     HUB_REPO_SIBLINGS = SIGLIP2_HUB_SIBLINGS
 
@@ -184,7 +178,7 @@ class SigLIP2ZeroShotClassify(BaseModel):
 
     Construction:
 
-    >>> SigLIP2ZeroShotClassify.from_weights("siglip2_base_p16_224")
+    >>> SigLIP2ZeroShotClassify.from_weights("zeromodels/siglip2_base_p16_224")
     >>> SigLIP2ZeroShotClassify.from_weights("hf:google/siglip2-base-patch16-224")
 
     Reference:
@@ -198,8 +192,6 @@ class SigLIP2ZeroShotClassify(BaseModel):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Siglip2Config
     HUB_REPO_SIBLINGS = SIGLIP2_HUB_SIBLINGS
 
@@ -333,8 +325,6 @@ class SigLIP2ImageClassify(SigLIPImageClassify):
         input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = Siglip2Config
     HUB_REPO_SIBLINGS = SIGLIP2_HUB_SIBLINGS
 

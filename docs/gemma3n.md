@@ -67,7 +67,7 @@ MatFormer sub-model of E4B (fewer layers, narrower per-layer MLPs), loaded the s
 
 Upstream Google safetensors also load directly via the `hf:` prefix, e.g.
 `from_weights("hf:google/gemma-3n-E2B-it")`, which converts them in process (pass
-`cache_converted=True` to keep the result). See [Loading Weights](loading_weights.md).
+`stream=True` to load without a copy on disk). See [Loading Weights](loading_weights.md).
 
 ## API
 

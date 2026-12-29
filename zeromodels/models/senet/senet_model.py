@@ -74,7 +74,6 @@ class SENetModel(ResNetModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = SENetConfig
     HUB_REPO_SIBLINGS = SENET_HUB_SIBLINGS
 
@@ -150,7 +149,6 @@ class SENetImageClassify(ResNetImageClassify):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = SENetConfig
     HUB_REPO_SIBLINGS = SENET_HUB_SIBLINGS
 

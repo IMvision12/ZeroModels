@@ -3,7 +3,7 @@ from keras import layers, ops
 
 from zeromodels.base import BaseGeneration, BaseModel, CausalMask, TiedHead
 
-from .mistral_config import MISTRAL_CONFIG, MISTRAL_WEIGHTS_URLS, MistralConfig
+from .mistral_config import MistralConfig
 from .mistral_layers import MistralDecoderLayer, MistralRMSNorm
 
 MASK_NEG = -1e9
@@ -59,7 +59,7 @@ class MistralModel(BaseModel):
     Returns ``last_hidden_state``; use :class:`MistralTextGenerate` for
     logits / text.
 
-        model = MistralModel.from_weights("mistral-7b-v0.3")
+        model = MistralModel.from_weights("hf:mistralai/Mistral-7B-v0.3")
         out = model({"input_ids": ids, "attention_mask": mask})["last_hidden_state"]
 
     Args:
@@ -79,8 +79,6 @@ class MistralModel(BaseModel):
     """
 
     HF_MODEL_TYPE = "mistral"
-    BASE_MODEL_CONFIG = MISTRAL_CONFIG
-    BASE_WEIGHT_CONFIG = MISTRAL_WEIGHTS_URLS
     config_class = MistralConfig
     # MistralTextGenerate flips this on to also emit LM-head logits from the graph.
     output_logits = False
@@ -252,7 +250,7 @@ class MistralTextGenerate(MistralModel, BaseGeneration):
     sliding window when set. Constructor ``Args`` are inherited from
     :class:`MistralModel`.
 
-        gen = MistralTextGenerate.from_weights("mistral-7b-instruct-v0.3")
+        gen = MistralTextGenerate.from_weights("hf:mistralai/Mistral-7B-Instruct-v0.3")
         ids = gen.generate(tokenizer(messages)["input_ids"])
     """
 

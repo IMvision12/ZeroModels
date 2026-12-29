@@ -410,7 +410,6 @@ class EfficientFormerModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = EfficientFormerConfig
     HUB_REPO_SIBLINGS = EFFICIENTFORMER_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -585,7 +584,6 @@ class EfficientFormerImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = EfficientFormerConfig
     HUB_REPO_SIBLINGS = EFFICIENTFORMER_HUB_SIBLINGS
     HF_MODEL_TYPE = None

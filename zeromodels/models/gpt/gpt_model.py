@@ -45,8 +45,6 @@ class GptModel(BaseModel):
     """
 
     HF_MODEL_TYPE = "openai-gpt"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = GptConfig
     HUB_REPO_SIBLINGS = GPT_HUB_SIBLINGS
     output_logits = False

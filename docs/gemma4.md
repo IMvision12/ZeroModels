@@ -74,7 +74,7 @@ only 4B are used per token.
 
 Upstream Google safetensors also load directly via the `hf:` prefix, e.g.
 `from_weights("hf:google/gemma-4-E2B-it")`, which converts them in process (pass
-`cache_converted=True` to keep the result). See
+`stream=True` to load without a copy on disk). See
 [Loading Weights](loading_weights.md).
 
 ## API

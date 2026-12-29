@@ -511,7 +511,6 @@ class SwinModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = SwinConfig
     HUB_REPO_SIBLINGS = SWIN_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -668,7 +667,6 @@ class SwinImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = SwinConfig
     HUB_REPO_SIBLINGS = SWIN_HUB_SIBLINGS
     HF_MODEL_TYPE = None

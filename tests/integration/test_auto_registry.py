@@ -255,8 +255,8 @@ def test_config_covers_every_model_type():
     )
 
 
-def test_read_model_type_rejects_bare_variant():
-    with pytest.raises(ValueError, match="repo id"):
+def test_read_model_type_rejects_a_name_without_an_org():
+    with pytest.raises(ValueError, match="'zeromodels/<name>'.*'hf:<org>/<repo>'"):
         A.read_model_type("resnet50_a1_in1k")
 
 

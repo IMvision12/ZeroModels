@@ -3,7 +3,7 @@ from keras import layers, ops
 
 from zeromodels.base import BaseGeneration, BaseModel, CausalMask, TiedHead
 
-from .llama2_config import LLAMA2_CONFIG, LLAMA2_WEIGHTS_URLS, Llama2Config
+from .llama2_config import Llama2Config
 from .llama2_layers import Llama2DecoderLayer, Llama2RMSNorm
 
 MASK_NEG = -1e9
@@ -58,7 +58,7 @@ class Llama2Model(BaseModel):
     model: the forward is a static graph over ``input_ids`` / ``attention_mask``.
     Returns ``last_hidden_state``; use :class:`Llama2TextGenerate` for logits / text.
 
-        model = Llama2Model.from_weights("llama2-7b")
+        model = Llama2Model.from_weights("hf:meta-llama/Llama-2-7b-hf")
         out = model({"input_ids": ids, "attention_mask": mask})["last_hidden_state"]
 
     Args:
@@ -76,8 +76,6 @@ class Llama2Model(BaseModel):
     """
 
     HF_MODEL_TYPE = "llama"
-    BASE_MODEL_CONFIG = LLAMA2_CONFIG
-    BASE_WEIGHT_CONFIG = LLAMA2_WEIGHTS_URLS
     config_class = Llama2Config
     # Llama2TextGenerate flips this on to also emit LM-head logits from the graph.
     output_logits = False
@@ -230,7 +228,7 @@ class Llama2TextGenerate(Llama2Model, BaseGeneration):
     and ``call_with_cache`` (one compiled decode step). Constructor ``Args``
     are inherited from :class:`Llama2Model`.
 
-        gen = Llama2TextGenerate.from_weights("llama2-7b-chat")
+        gen = Llama2TextGenerate.from_weights("hf:meta-llama/Llama-2-7b-chat-hf")
         ids = gen.generate(tokenizer(messages)["input_ids"])
     """
 

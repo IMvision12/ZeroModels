@@ -473,7 +473,6 @@ class InceptionV3Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionV3Config
     HUB_REPO_SIBLINGS = INCEPTIONV3_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -583,7 +582,6 @@ class InceptionV3ImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionV3Config
     HUB_REPO_SIBLINGS = INCEPTIONV3_HUB_SIBLINGS
     HF_MODEL_TYPE = None

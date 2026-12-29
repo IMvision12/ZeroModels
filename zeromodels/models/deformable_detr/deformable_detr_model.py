@@ -524,8 +524,6 @@ def deformable_detr_sources(inputs, backbone_variant, d_model, num_feature_level
 class _DeformableDetrFunctional(BaseModel):
     """Shared functional wrapper: ``pixel_values -> backbone + projections -> core``."""
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "deformable_detr"
     config_class = DeformableDetrConfig
     HUB_REPO_SIBLINGS = DEFORMABLE_DETR_HUB_SIBLINGS

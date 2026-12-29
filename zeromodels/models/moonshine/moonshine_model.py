@@ -286,7 +286,7 @@ class MoonshineModel(BaseModel):
 
     Construction:
 
-    >>> MoonshineModel.from_weights("moonshine_tiny")               # on-the-fly convert
+    >>> MoonshineModel.from_weights("zeromodels/moonshine_tiny")               # zeromodels release
     >>> MoonshineModel.from_weights("hf:UsefulSensors/moonshine-tiny")
     >>> MoonshineModel.from_weights("hf:user/moonshine-finetune")
 
@@ -320,8 +320,6 @@ class MoonshineModel(BaseModel):
         name: Model name. Defaults to ``"MoonshineModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MoonshineConfig
     HUB_REPO_SIBLINGS = MOONSHINE_HUB_SIBLINGS
     HF_MODEL_TYPE = "moonshine"
@@ -523,8 +521,8 @@ class MoonshineConditionalGenerate(MoonshineModel, BaseSeq2SeqGeneration):
 
     .. code-block:: python
 
-        model = MoonshineConditionalGenerate.from_weights("moonshine_tiny")
-        processor = MoonshineProcessor.from_weights("moonshine_tiny")
+        model = MoonshineConditionalGenerate.from_weights("zeromodels/moonshine_tiny")
+        processor = MoonshineProcessor.from_weights("zeromodels/moonshine_tiny")
         text = model.generate(audio, processor)
     """
 

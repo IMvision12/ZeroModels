@@ -452,7 +452,6 @@ class MobileViTModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTConfig
     HUB_REPO_SIBLINGS = MOBILEVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevit"
@@ -622,7 +621,6 @@ class MobileViTImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTConfig
     HUB_REPO_SIBLINGS = MOBILEVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevit"
@@ -875,8 +873,6 @@ class MobileViTSemanticSegment(BaseModel):
     - [DeepLabV3](https://arxiv.org/abs/1706.05587)
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = MobileViTConfig
     HUB_REPO_SIBLINGS = MOBILEVIT_SEGMENT_HUB_SIBLINGS
     HF_MODEL_TYPE = "mobilevit"

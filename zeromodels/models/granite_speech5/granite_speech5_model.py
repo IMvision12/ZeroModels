@@ -164,7 +164,6 @@ class GraniteSpeech5Model(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "granite_speech5_ctc"
     config_class = GraniteSpeech5Config
 
@@ -264,7 +263,6 @@ class GraniteSpeech5CTC(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "granite_speech5_ctc"
     config_class = GraniteSpeech5Config
 

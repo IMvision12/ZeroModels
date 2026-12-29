@@ -228,7 +228,6 @@ class ModernBertModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS
@@ -382,7 +381,6 @@ class ModernBertMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS
@@ -520,7 +518,6 @@ class ModernBertSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS
@@ -677,7 +674,6 @@ class ModernBertTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS
@@ -827,7 +823,6 @@ class ModernBertQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS
@@ -971,7 +966,6 @@ class ModernBertMultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "modernbert"
     config_class = ModernBertConfig
     HUB_REPO_SIBLINGS = MODERNBERT_HUB_SIBLINGS

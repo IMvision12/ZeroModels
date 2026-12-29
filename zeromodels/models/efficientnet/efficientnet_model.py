@@ -398,7 +398,6 @@ class EfficientNetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = EfficientNetConfig
     HUB_REPO_SIBLINGS = EFFICIENTNET_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -538,7 +537,6 @@ class EfficientNetImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = EfficientNetConfig
     HUB_REPO_SIBLINGS = EFFICIENTNET_HUB_SIBLINGS
     HF_MODEL_TYPE = None

@@ -157,7 +157,6 @@ class LevitModel(BaseModel):
         name: Model name. Defaults to ``"LevitModel"``.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = LevitConfig
     HUB_REPO_SIBLINGS = LEVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "levit"
@@ -305,7 +304,6 @@ class LevitImageClassify(BaseModel):
     See :class:`LevitModel` for the backbone architecture arguments.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = LevitConfig
     HUB_REPO_SIBLINGS = LEVIT_HUB_SIBLINGS
     HF_MODEL_TYPE = "levit"

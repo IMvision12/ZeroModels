@@ -276,7 +276,7 @@ class CLIPVisionModel(BaseModel):
 
     Construction:
 
-    >>> CLIPVisionModel.from_weights("clip_vit_base_16")
+    >>> CLIPVisionModel.from_weights("zeromodels/clip_vit_base_16")
     >>> CLIPVisionModel.from_weights("hf:openai/clip-vit-base-patch16")
 
     Loading from a full CLIP checkpoint silently ignores the text-tower,
@@ -296,8 +296,6 @@ class CLIPVisionModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -434,7 +432,7 @@ class CLIPTextModel(BaseModel):
 
     Construction:
 
-    >>> CLIPTextModel.from_weights("clip_vit_base_16")
+    >>> CLIPTextModel.from_weights("zeromodels/clip_vit_base_16")
     >>> CLIPTextModel.from_weights("hf:openai/clip-vit-base-patch16")
 
     Loading from a full CLIP checkpoint silently ignores the
@@ -454,8 +452,6 @@ class CLIPTextModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -606,7 +602,7 @@ class CLIPImageEmbed(BaseModel):
 
     Construction:
 
-    >>> CLIPImageEmbed.from_weights("clip_vit_base_16")
+    >>> CLIPImageEmbed.from_weights("zeromodels/clip_vit_base_16")
     >>> CLIPImageEmbed.from_weights("hf:openai/clip-vit-base-patch16")
 
     The text tower and ``logit_scale`` entries in the source checkpoint
@@ -627,8 +623,6 @@ class CLIPImageEmbed(BaseModel):
         name: Model name. Defaults to ``"CLIPImageEmbed"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -768,7 +762,7 @@ class CLIPTextEmbed(BaseModel):
 
     Construction:
 
-    >>> CLIPTextEmbed.from_weights("clip_vit_base_16")
+    >>> CLIPTextEmbed.from_weights("zeromodels/clip_vit_base_16")
     >>> CLIPTextEmbed.from_weights("hf:openai/clip-vit-base-patch16")
 
     The vision tower and ``logit_scale`` entries in the source
@@ -789,8 +783,6 @@ class CLIPTextEmbed(BaseModel):
         name: Model name. Defaults to ``"CLIPTextEmbed"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -950,7 +942,7 @@ class CLIPModel(BaseModel):
 
     Construction:
 
-    >>> CLIPModel.from_weights("clip_vit_base_16")             # zeromodels release
+    >>> CLIPModel.from_weights("zeromodels/clip_vit_base_16")             # zeromodels release
     >>> CLIPModel.from_weights("hf:openai/clip-vit-base-patch16")
     >>> CLIPModel.from_weights("hf:laion/CLIP-ViT-B-16-laion2B-s34B-b88K")
 
@@ -984,8 +976,6 @@ class CLIPModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -1180,7 +1170,7 @@ class CLIPZeroShotClassify(BaseModel):
 
     Construction:
 
-    >>> CLIPZeroShotClassify.from_weights("clip_vit_base_16")
+    >>> CLIPZeroShotClassify.from_weights("zeromodels/clip_vit_base_16")
     >>> CLIPZeroShotClassify.from_weights("hf:openai/clip-vit-base-patch16")
 
     Args (identical to :class:`CLIPModel`):
@@ -1190,8 +1180,6 @@ class CLIPZeroShotClassify(BaseModel):
         text_mlp_ratio, hidden_act, layer_norm_eps, input_tensor, name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"
@@ -1336,8 +1324,6 @@ class CLIPImageClassify(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = CLIPConfig
     HUB_REPO_SIBLINGS = CLIP_HUB_SIBLINGS
     HF_MODEL_TYPE = "clip"

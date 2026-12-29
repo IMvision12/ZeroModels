@@ -14,7 +14,7 @@ from zeromodels.models.qwen3 import Qwen3TextGenerate
 from zeromodels.quantization import quantize_model
 
 # load and quantize in one call
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="fp8")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization="fp8")
 
 # or quantize a model you already have (returns a new model; see `in_place=True`)
 quantized = quantize_model(model, "fp8")
@@ -59,7 +59,7 @@ from zeromodels.quantization import Fp8Config, quantize_model
 
 cfg = Fp8Config(skip_modules=("lm_head",))
 
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization=cfg)
 model = quantize_model(model, cfg)
 ```
 

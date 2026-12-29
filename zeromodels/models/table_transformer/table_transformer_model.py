@@ -409,8 +409,6 @@ class TableTransformerModel(BaseModel):
         **kwargs: Additional keyword arguments forwarded to :class:`BaseModel`.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "table-transformer"
 
     def __init__(
@@ -545,12 +543,7 @@ class TableTransformerDetect(BaseModel):
     See ``BaseModel.from_weights`` for the loading API.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = TableTransformerConfig
-    # Weights load by Hub repo id, e.g.
-    # from_weights("zeromodels/table-transformer-detection"), via zm_config.json
-    # on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "table-transformer"
 
     def __init__(

@@ -171,7 +171,6 @@ class ConvMixerModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ConvMixerConfig
     HUB_REPO_SIBLINGS = CONVMIXER_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -315,7 +314,6 @@ class ConvMixerImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ConvMixerConfig
     HUB_REPO_SIBLINGS = CONVMIXER_HUB_SIBLINGS
     HF_MODEL_TYPE = None

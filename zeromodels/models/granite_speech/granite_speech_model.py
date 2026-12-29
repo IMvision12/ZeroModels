@@ -283,14 +283,12 @@ class GraniteSpeechModel(BaseModel):
 
     Construction:
 
-    >>> GraniteSpeechModel.from_weights("granite_speech_3_3_2b")
+    >>> GraniteSpeechModel.from_weights("zeromodels/granite_speech_3_3_2b")
     >>> GraniteSpeechModel.from_weights("hf:ibm-granite/granite-speech-3.3-2b")
     """
 
     HF_MODEL_TYPE = "granite_speech"
     default_load_dtype = "bfloat16"  # ibm-granite granite-speech checkpoints are bf16
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = GraniteSpeechConfig
     HUB_REPO_SIBLINGS = GRANITE_SPEECH_HUB_SIBLINGS
 
@@ -624,8 +622,7 @@ class GraniteSpeechModel(BaseModel):
     def build_for_transfer(self):
         # This multimodal model builds lazily; the base (text-only) build_for_transfer
         # would leave the audio encoder / projector / LoRA weights uncreated. Run the
-        # full audio+text dummy so every weight exists before a stream is loaded (used
-        # by repo-id loading and the converted-weight cache).
+        # full audio+text dummy so every weight exists before a checkpoint is loaded.
         self.build_dummy()
 
     def get_config(self):

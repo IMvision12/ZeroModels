@@ -91,7 +91,7 @@ def _assert_rows(name, ours_rows, hf_rows):
 def _build_legs(module, cls_name, repo):
     """Both zeromodels construction paths, compared against HF independently:
     ``native`` = ``cls()`` (the shipped release tokenizer.json / class
-    defaults, i.e. what ``from_weights(variant)`` uses) and ``from_hf`` =
+    defaults, i.e. what ``from_weights(repo)`` uses) and ``from_hf`` =
     ``cls.from_hf(repo)`` (files pulled from the HF repo). A leg that fails to
     BUILD is recorded (a release asset or repo file may legitimately be
     absent, e.g. deberta repos publish no tokenizer.json); only a built leg
@@ -370,9 +370,8 @@ def test_bert_token_type_ids_pairs():
 # a new tokenizer is covered the day it lands rather than when someone
 # remembers to add a SPECS row.
 #
-# Most LLM tokenizers need an `hf_id`, which their own config already publishes
-# per variant, so it is resolved from there rather than duplicated here. A
-# tokenizer that cannot be built (gated repo, missing asset) skips.
+# Each tokenizer is built from its repo in tests/fixtures/model_repos.json. One that
+# cannot be built (gated repo, missing asset) skips.
 # ---------------------------------------------------------------------------
 
 import inspect  # noqa: E402
@@ -396,27 +395,11 @@ def _all_tokenizers():
         for name in getattr(package, "__all__", []):
             obj = getattr(package, name, None)
             if inspect.isclass(obj) and name.endswith("Tokenizer"):
-                found[name] = (obj, family)
+                found[name] = obj
     return found
 
 
 ALL_TOKENIZERS = _all_tokenizers()
-
-
-def _family_hf_id(family):
-    """First hf_id any variant of this family publishes."""
-    try:
-        config = importlib.import_module(f"zeromodels.models.{family}.{family}_config")
-    except Exception:
-        return None
-    for attr in dir(config):
-        value = getattr(config, attr)
-        if not isinstance(value, dict):
-            continue
-        for entry in value.values():
-            if isinstance(entry, dict) and entry.get("hf_id"):
-                return entry["hf_id"]
-    return None
 
 
 def _any_tokenizer(name):
@@ -426,7 +409,7 @@ def _any_tokenizer(name):
     name (``call(task="panoptic")``) and returns ``task_inputs``. Those skip
     rather than recording a failure as if it were the expected output.
     """
-    cls, family = ALL_TOKENIZERS[name]
+    cls = ALL_TOKENIZERS[name]
     try:
         tok = build_from_repo(cls, name)
     except Exception as e:
@@ -434,14 +417,7 @@ def _any_tokenizer(name):
             f"{name}: cannot build from model_repos.json repo ({type(e).__name__})"
         )
     if tok is None:
-        # Not in model_repos.json: fall back to the family config's hf_id.
-        hf_id = _family_hf_id(family)
-        if not hf_id or "hf_id" not in inspect.signature(cls.__init__).parameters:
-            pytest.skip(f"{name}: no repo in model_repos.json or config to build from")
-        try:
-            tok = cls(hf_id=hf_id)
-        except Exception as e:
-            pytest.skip(f"{name}: cannot construct via {hf_id!r} ({type(e).__name__})")
+        pytest.skip(f"{name}: no repo in model_repos.json to build from")
     try:
         _to_rows(tok(["probe text"]))
     except Exception as e:

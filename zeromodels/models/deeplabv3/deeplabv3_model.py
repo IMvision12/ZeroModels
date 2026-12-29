@@ -348,8 +348,6 @@ class DeepLabV3Model(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DeepLabV3Config
     HUB_REPO_SIBLINGS = DEEPLABV3_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -445,9 +443,7 @@ class DeepLabV3SemanticSegment(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = DeepLabV3Config
-    BASE_WEIGHT_CONFIG = None
     HUB_REPO_SIBLINGS = DEEPLABV3_HUB_SIBLINGS
     HF_MODEL_TYPE = None
 

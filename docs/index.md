@@ -165,11 +165,11 @@ results = processor.post_process_object_detection(
 
 <div class="kf-feature__text" markdown="1">
 
-### One call, three sources
+### One call, two sources
 
 `from_weights` dispatches on what you hand it: a preconverted Keras repo on the
-Hub, a bare variant name that converts an upstream checkpoint on the fly, or any
-compatible Hugging Face repo behind the `hf:` prefix. Architecture details,
+Hub, or any compatible Hugging Face repo behind the `hf:` prefix, converted while
+it loads. Architecture details,
 including the class count of a fine-tune, are read from the repo config.
 
 [Loading weights](loading_weights.md) · [Main classes](main_classes.md)
@@ -185,10 +185,9 @@ from zeromodels.models.segformer import SegFormerSemanticSegment
 # Preconverted Keras weights (zm_config.json)
 SegFormerSemanticSegment.from_weights("zeromodels/segformer_b0_ade_512")
 
-# Bare variant: converted from upstream on the fly
-Qwen3TextGenerate.from_weights("qwen3-8b")
+Qwen3TextGenerate.from_weights("zeromodels/qwen3-8b")
 
-# Any Hub repo with a matching model_type
+# Any Hub repo with a matching model_type, converted while it loads
 SegFormerSemanticSegment.from_weights("hf:nvidia/segformer-b0-finetuned-ade-512-512")
 
 # Architecture only, randomly initialized

@@ -17,7 +17,7 @@ class SigLIPProcessor(BaseProcessor):
 
     Construction:
 
-    * ``SigLIPProcessor.from_weights("siglip_base_p16_224")``: zeromodels release.
+    * ``SigLIPProcessor.from_weights("zeromodels/siglip_base_p16_224")``: zeromodels release.
     * ``SigLIPProcessor.from_weights("hf:google/siglip-base-patch16-224")``: pulls the
       SentencePiece tokenizer **and** builds the image processor from the HF repo.
     * ``SigLIPProcessor(variant="siglip_base_p16_224")``: build from a zeromodels

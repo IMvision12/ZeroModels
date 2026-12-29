@@ -10,10 +10,10 @@ from zeromodels.models.qwen3 import Qwen3TextGenerate
 from zeromodels.quantization import quantize_model
 
 # load and quantize in one call
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization="int4")
 
 # a named scheme picks the block size
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4-g128")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization="int4-g128")
 
 # or quantize a model you already have (returns a new model; see `in_place=True`)
 quantized = quantize_model(model, "int4")
@@ -27,7 +27,7 @@ Three named schemes cover the common cases: `"int4"` (block size 32), `"int4-g64
 peak memory during the load is the bf16 model, then drops to the int4 size:
 
 ```python
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization="int4")
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization="int4")
 ```
 
 To load a checkpoint that does not fit in float at all, use a repo that ships already
@@ -63,7 +63,7 @@ from zeromodels.quantization import Int4Config, quantize_model
 
 cfg = Int4Config(group_size=128)
 
-model = Qwen3TextGenerate.from_weights("qwen3-4b", quantization=cfg)
+model = Qwen3TextGenerate.from_weights("zeromodels/qwen3-4b", quantization=cfg)
 model = quantize_model(model, cfg)
 ```
 

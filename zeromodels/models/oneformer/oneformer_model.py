@@ -558,7 +558,6 @@ class OneFormerModel(BaseModel):
     - [OneFormer: One Transformer to Rule Universal Image Segmentation](https://arxiv.org/abs/2211.06220)
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "oneformer"
 
     @classmethod
@@ -702,10 +701,6 @@ class OneFormerUniversalSegment(OneFormerModel):
     """
 
     config_class = OneFormerConfig
-    # Weights load by Hub repo id, e.g.
-    # from_weights("zeromodels/oneformer_ade20k_swin_tiny"), via zm_config.json
-    # on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "oneformer"
 
     def __init__(self, name="OneFormerUniversalSegment", **kwargs):

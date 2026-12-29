@@ -274,7 +274,6 @@ class InceptionNextModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionNextConfig
     HUB_REPO_SIBLINGS = INCEPTION_NEXT_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -422,7 +421,6 @@ class InceptionNextImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = InceptionNextConfig
     HUB_REPO_SIBLINGS = INCEPTION_NEXT_HUB_SIBLINGS
     HF_MODEL_TYPE = None

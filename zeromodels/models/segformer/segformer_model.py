@@ -125,8 +125,6 @@ class SegFormerModel(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "segformer"
 
     @classmethod
@@ -238,11 +236,7 @@ class SegFormerSemanticSegment(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = SegformerConfig
-    # Weights load by Hub repo id, e.g. from_weights("zeromodels/segformer_b0_ade_512"),
-    # via zm_config.json on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "segformer"
 
     @classmethod

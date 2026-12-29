@@ -525,7 +525,6 @@ class Mask2FormerModel(BaseModel):
     - [Masked-attention Mask Transformer for Universal Image Segmentation](https://arxiv.org/abs/2112.01527)
     """
 
-    BASE_MODEL_CONFIG = None
     HF_MODEL_TYPE = "mask2former"
 
     @classmethod
@@ -674,10 +673,6 @@ class Mask2FormerUniversalSegment(Mask2FormerModel):
     """
 
     config_class = Mask2FormerConfig
-    # Weights load by Hub repo id, e.g.
-    # from_weights("zeromodels/mask2former-swin-tiny-coco-instance"), via
-    # zm_config.json on the repo (no url table in the package).
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "mask2former"
 
     def __init__(self, name="Mask2FormerUniversalSegment", **kwargs):

@@ -37,8 +37,8 @@ The 30B-A3B sizes are hosted, preconverted, under `zeromodels/`. Load with
 | `qwen3-30b-a3b-thinking-2507` | [`zeromodels/qwen3-30b-a3b-thinking-2507`](https://huggingface.co/zeromodels/qwen3-30b-a3b-thinking-2507) |
 
 The **235B-A22B** flagship is not re-hosted (too large); load it on the fly via the `hf:`
-prefix, e.g. `from_weights("hf:Qwen/Qwen3-235B-A22B")` (pass `cache_converted=True` to keep
-the converted result). See [Loading Weights](loading_weights.md).
+prefix, e.g. `from_weights("hf:Qwen/Qwen3-235B-A22B")` (pass `stream=True` to load
+without a copy on disk). See [Loading Weights](loading_weights.md).
 
 ## API
 

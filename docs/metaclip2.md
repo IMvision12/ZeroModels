@@ -344,29 +344,14 @@ Load any of these with `from_weights("zeromodels/<variant id>")`.
 | `metaclip2_worldwide_b16_384` | 384 | 16 | hub |
 | `metaclip2_worldwide_b32_224` | 224 | 32 | hub |
 | `metaclip2_worldwide_b32_384` | 384 | 32 | hub |
-| `metaclip2_worldwide_l14_224` | 224 | 14 | on the fly from `facebook/metaclip-2-worldwide-l14` |
-| `metaclip2_worldwide_huge_quickgelu` | 224 | 14 | on the fly from `facebook/metaclip-2-worldwide-huge-quickgelu` |
-| `metaclip2_worldwide_huge_378` | 378 | 14 | on the fly from `facebook/metaclip-2-worldwide-huge-378` |
-| `metaclip2_worldwide_giant_224` | 224 | 14 | on the fly from `facebook/metaclip-2-worldwide-giant` |
-| `metaclip2_worldwide_giant_378` | 378 | 14 | on the fly from `facebook/metaclip-2-worldwide-giant-378` |
+| `metaclip2_worldwide_l14_224` | 224 | 14 | hub |
+| `metaclip2_worldwide_huge_quickgelu` | 224 | 14 | hub |
+| `metaclip2_worldwide_huge_378` | 378 | 14 | hub |
+| `metaclip2_worldwide_giant_224` | 224 | 14 | hub |
+| `metaclip2_worldwide_giant_378` | 378 | 14 | hub |
 | `metaclip2_mt5_worldwide_s16_224` | 224 | 16 | hub |
 | `metaclip2_mt5_worldwide_m16_224` | 224 | 16 | hub |
 | `metaclip2_mt5_worldwide_b32_224` | 224 | 32 | hub |
-
-### Variants without Hub Keras weights
-
-The five variants marked *on the fly* have **no preconverted zeromodels Hub
-repo**. Calling `from_weights` on them silently falls back to downloading the
-upstream Hugging Face checkpoint and converting it in-process. That still works,
-but it differs from the other eleven in ways worth knowing:
-
-- It downloads from the upstream Hub repo, not a zeromodels `.weights.h5`, so it
-  depends on that repo staying available and on any gating it may have.
-- Conversion runs every time the weights are not already cached, which is slower
-  than fetching a prebuilt `.weights.h5`.
-- These are the largest variants (l14, huge, giant), so the download is big.
-
-If you want the fast path, prefer one of the eleven Hub Keras variants.
 
 ## Basic Usage: Zero-Shot Classification
 

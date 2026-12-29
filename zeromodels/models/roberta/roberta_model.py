@@ -198,7 +198,6 @@ class RobertaModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS
@@ -345,7 +344,6 @@ class RobertaMaskedLM(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS
@@ -491,7 +489,6 @@ class RobertaSequenceClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS
@@ -634,7 +631,6 @@ class RobertaTokenClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS
@@ -773,7 +769,6 @@ class RobertaQnA(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS
@@ -897,7 +892,6 @@ class RobertaMultipleChoice(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "roberta"
     config_class = RobertaConfig
     HUB_REPO_SIBLINGS = ROBERTA_HUB_SIBLINGS

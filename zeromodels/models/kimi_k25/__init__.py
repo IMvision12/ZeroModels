@@ -1,8 +1,4 @@
-from zeromodels.models.kimi_k25.kimi_k25_config import (
-    KIMI_K25_CONFIG,
-    KIMI_K25_WEIGHTS_URLS,
-    KimiK25Config,
-)
+from zeromodels.models.kimi_k25.kimi_k25_config import KimiK25Config
 from zeromodels.models.kimi_k25.kimi_k25_image_processor import (
     KimiK25ImageProcessor,
 )
@@ -26,6 +22,4 @@ __all__ = [
     "KimiK25Tokenizer",
     "KimiK25ImageProcessor",
     "KimiK25Processor",
-    "KIMI_K25_CONFIG",
-    "KIMI_K25_WEIGHTS_URLS",
 ]

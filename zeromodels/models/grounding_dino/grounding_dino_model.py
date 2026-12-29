@@ -656,8 +656,6 @@ class _GroundingDinoFunctional(BaseModel):
     attention_mask} -> core -> outputs``. Subclasses set ``core_class``."""
 
     HF_MODEL_TYPE = "grounding-dino"
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = GroundingDinoConfig
     core_class = GroundingDinoCore
 
@@ -683,7 +681,7 @@ class _GroundingDinoFunctional(BaseModel):
 
     def build_for_transfer(self):
         # Always-multimodal build so the vision backbone + cross-modality encoder
-        # weights exist before a stream is loaded (used by conversion / caching).
+        # weights exist before a checkpoint is loaded.
         px = (
             (1, 3, 384, 384)
             if keras.config.image_data_format() == "channels_first"

@@ -363,7 +363,6 @@ class ResNetModel(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNetConfig
     HUB_REPO_SIBLINGS = RESNET_HUB_SIBLINGS
     HF_MODEL_TYPE = None
@@ -546,7 +545,6 @@ class ResNetImageClassify(BaseModel):
         A Keras `Model` instance.
     """
 
-    BASE_WEIGHT_CONFIG = None
     config_class = ResNetConfig
     HUB_REPO_SIBLINGS = RESNET_HUB_SIBLINGS
     HF_MODEL_TYPE = None  # timm-ported; no HF transformers passthrough.

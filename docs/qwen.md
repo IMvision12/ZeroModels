@@ -55,7 +55,7 @@ gen = Qwen3TextGenerate.from_weights("hf:Qwen/Qwen3-4B")
 
 Text:
 
-| Family | Variants (`from_weights("…")`) |
+| Family | Variants (`from_weights("zeromodels/…")`) |
 |---|---|
 | Qwen2 | `qwen2-{0.5b,1.5b,7b,72b}` and each `-instruct` |
 | Qwen3 | `qwen3-{0.6b,1.7b,4b,8b,14b}` and each `-base`; `qwen3-32b` |

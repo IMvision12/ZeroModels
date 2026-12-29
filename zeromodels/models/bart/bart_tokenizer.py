@@ -15,7 +15,7 @@ class BartTokenizer(BaseTokenizer):
     tokens baked into the fast ``tokenizer.json`` post-processor, plus truncation +
     padding. Loads ``tokenizer.json`` from a Hub repo (``zeromodels/<variant>`` by
     default, or an explicit ``hf_id`` / ``tokenizer_file``); load by repo id like
-    weights: ``BartTokenizer.from_weights("zeromodels/bart-base")``. ``call`` returns
+    weights: ``BartTokenizer.from_weights("zeromodels/bart_base")``. ``call`` returns
     the ``input_ids`` / ``attention_mask`` dict expected by :class:`BartModel` and the
     task heads (BART has no ``token_type_ids``); the decoder ids are produced by the
     model, not here.

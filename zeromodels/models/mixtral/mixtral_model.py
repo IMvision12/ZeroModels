@@ -3,7 +3,7 @@ from keras import layers, ops
 
 from zeromodels.base import BaseGeneration, BaseModel, CausalMask, TiedHead
 
-from .mixtral_config import MIXTRAL_CONFIG, MIXTRAL_WEIGHTS_URLS, MixtralConfig
+from .mixtral_config import MixtralConfig
 from .mixtral_layers import MixtralDecoderLayer, MixtralRMSNorm
 
 MASK_NEG = -1e9
@@ -55,7 +55,7 @@ class MixtralModel(BaseModel):
     returns ``last_hidden_state``: use :class:`MixtralTextGenerate` for
     logits / text.
 
-        model = MixtralModel.from_weights("mixtral-8x7b-instruct")
+        model = MixtralModel.from_weights("hf:mistralai/Mixtral-8x7B-Instruct-v0.1")
         out = model({"input_ids": ids, "attention_mask": mask})["last_hidden_state"]
 
     Args:
@@ -77,8 +77,6 @@ class MixtralModel(BaseModel):
     """
 
     HF_MODEL_TYPE = "mixtral"
-    BASE_MODEL_CONFIG = MIXTRAL_CONFIG
-    BASE_WEIGHT_CONFIG = MIXTRAL_WEIGHTS_URLS
     config_class = MixtralConfig
     output_logits = False
 
@@ -253,7 +251,7 @@ class MixtralTextGenerate(MixtralModel, BaseGeneration):
     ``call_with_cache`` (one compiled decode step). Constructor ``Args`` are
     inherited from :class:`MixtralModel`.
 
-        gen = MixtralTextGenerate.from_weights("mixtral-8x7b-instruct")
+        gen = MixtralTextGenerate.from_weights("hf:mistralai/Mixtral-8x7B-Instruct-v0.1")
         ids = gen.generate(tokenizer(messages)["input_ids"])
     """
 

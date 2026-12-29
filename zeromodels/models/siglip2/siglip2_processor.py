@@ -14,8 +14,8 @@ class SigLIP2Processor(BaseProcessor):
     Pairs :class:`SigLIP2ImageProcessor` (resize / center crop / normalize) with
     :class:`SigLIP2Tokenizer` (Gemma SentencePiece, vocab 256000).
     ``from_weights("hf:google/siglip2-...")`` pulls the Gemma tokenizer **and**
-    builds the image processor from the repo; ``from_weights("siglip2_...")`` uses
-    the zeromodels release.
+    builds the image processor from the repo;
+    ``from_weights("zeromodels/siglip2_...")`` uses the zeromodels release.
     """
 
     TOKENIZER_CLS = SigLIP2Tokenizer

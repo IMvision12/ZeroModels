@@ -4,6 +4,7 @@ import keras
 from keras import layers, ops
 
 from zeromodels.base import BaseModel, BaseSeq2SeqGeneration
+from zeromodels.base.quick_calls import quick_calls
 
 from .whisper_config import WhisperConfig
 from .whisper_layers import (
@@ -331,7 +332,7 @@ class WhisperModel(BaseModel):
 
     Construction:
 
-    >>> WhisperModel.from_weights("whisper_tiny")             # zeromodels release
+    >>> WhisperModel.from_weights("zeromodels/whisper_tiny")             # zeromodels release
     >>> WhisperModel.from_weights("hf:openai/whisper-tiny")   # canonical checkpoint
     >>> WhisperModel.from_weights("hf:user/whisper-finetune") # any fine-tune
 
@@ -364,8 +365,6 @@ class WhisperModel(BaseModel):
         name: Model name. Defaults to ``"WhisperModel"``.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = WhisperConfig
     HUB_REPO_SIBLINGS = WHISPER_HUB_SIBLINGS
     HF_MODEL_TYPE = "whisper"
@@ -622,8 +621,8 @@ class WhisperConditionalGenerate(WhisperModel, BaseSeq2SeqGeneration):
 
     .. code-block:: python
 
-        model = WhisperConditionalGenerate.from_weights("whisper_tiny")
-        processor = WhisperProcessor.from_weights("whisper_tiny")
+        model = WhisperConditionalGenerate.from_weights("zeromodels/whisper_tiny")
+        processor = WhisperProcessor.from_weights("zeromodels/whisper_tiny")
         text = model.generate(audio, processor, language="en", task="transcribe")
     """
 
@@ -733,7 +732,7 @@ class WhisperConditionalGenerate(WhisperModel, BaseSeq2SeqGeneration):
         encoder_hidden_states = self.encode(features)
         batch = int(features.shape[0])
         decoder_start_ids = ops.convert_to_tensor([prompt_ids] * batch, dtype="int32")
-        with grad_ctx:
+        with grad_ctx, quick_calls():
             cache, logits = self.build_cache(
                 decoder_start_ids, encoder_hidden_states, prompt_len + max_new_tokens
             )
@@ -975,8 +974,6 @@ class WhisperAudioClassify(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "whisper"
 
     @classmethod

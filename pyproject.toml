@@ -53,8 +53,10 @@ dependencies = [
     # under torch and errors/misbehaves under torch 2.9 on every cache write.
     "keras>=3.15.0",
     "huggingface_hub",
+    "filelock",
     "safetensors",
     "numpy",
+    "ml_dtypes>=0.5",
     "pillow",
     "matplotlib>=3.8.0",
     "tokenizers",
@@ -67,9 +69,9 @@ test = [
     "pytest-cov",
     "requests",
 ]
-# Conversion-only backends: needed to convert source checkpoints to Keras
-# weights (offline scripts + on-the-fly `from_weights("hf:...")` / timm loads),
-# never to build or run a model. Install with: pip install zeromodels[conversion]
+# Conversion-only backends: needed by the offline conversion scripts, and by
+# `from_weights("hf:...")` for repos that only have `.bin` files, never to build
+# or run a model. Install with: pip install zeromodels[conversion]
 conversion = [
     "torch>=2.5.0",
     "torchvision>=0.20.0",

@@ -8,7 +8,10 @@ from zeromodels.conversion.file_downloader import (
     download_weights,
     validate_url,
 )
-from zeromodels.conversion.hf_download_utils import load_and_convert_from_hf
+from zeromodels.conversion.hf_download_utils import (
+    download_hf_state_dict,
+    open_hf_checkpoint,
+)
 from zeromodels.conversion.weight_split_util import split_model_weights
 from zeromodels.conversion.weight_transfer_util import (
     compare_keras_torch_names,

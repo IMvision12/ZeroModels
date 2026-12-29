@@ -52,8 +52,6 @@ class DinoV2Model(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     config_class = DinoV2Config
     HF_MODEL_TYPE = "dinov2"
 

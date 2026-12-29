@@ -1201,8 +1201,6 @@ class RTDetrV2Model(BaseModel):
           <https://arxiv.org/abs/2407.17140>`_
     """
 
-    BASE_MODEL_CONFIG = None
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rt_detr_v2"
 
     def __init__(
@@ -1410,9 +1408,7 @@ class RTDETRV2Detect(BaseModel):
         name: Model name.
     """
 
-    BASE_MODEL_CONFIG = None
     config_class = RTDetrV2Config
-    BASE_WEIGHT_CONFIG = None
     HF_MODEL_TYPE = "rt_detr_v2"
 
     def __init__(

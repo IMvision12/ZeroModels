@@ -5,7 +5,7 @@ from keras import layers, ops
 
 from zeromodels.base import BaseGeneration, BaseModel, CausalMask, TiedHead
 
-from .llama4_config import LLAMA4_CONFIG, LLAMA4_WEIGHTS_URLS, Llama4Config
+from .llama4_config import Llama4Config
 from .llama4_layers import Llama4DecoderLayer, Llama4RMSNorm
 
 MASK_NEG = -1e9
@@ -166,7 +166,7 @@ class Llama4Model(BaseModel):
     weights load directly. A functional model; returns ``last_hidden_state``:
     use :class:`Llama4TextGenerate` for logits / text.
 
-        model = Llama4Model.from_weights("llama4-scout-17b-16e")
+        model = Llama4Model.from_weights("hf:meta-llama/Llama-4-Scout-17B-16E")
         out = model({"input_ids": ids, "attention_mask": mask})["last_hidden_state"]
 
     Args:
@@ -198,9 +198,7 @@ class Llama4Model(BaseModel):
     """
 
     HF_MODEL_TYPE = ("llama4", "llama4_text")
-    BASE_MODEL_CONFIG = LLAMA4_CONFIG
     config_class = Llama4Config
-    BASE_WEIGHT_CONFIG = LLAMA4_WEIGHTS_URLS
     output_logits = False
 
     def __init__(
@@ -473,7 +471,7 @@ class Llama4TextGenerate(Llama4Model, BaseGeneration):
     the rope layers' interleaved rotary. Constructor ``Args`` are inherited
     from :class:`Llama4Model`.
 
-        gen = Llama4TextGenerate.from_weights("llama4-scout-17b-16e-instruct")
+        gen = Llama4TextGenerate.from_weights("hf:meta-llama/Llama-4-Scout-17B-16E-Instruct")
         ids = gen.generate(tokenizer(messages)["input_ids"])
     """
 

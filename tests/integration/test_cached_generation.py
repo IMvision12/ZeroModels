@@ -105,6 +105,28 @@ def test_padded_batch_matches_single_prompts(name):
         )
 
 
+def test_t5_without_an_attention_mask():
+    """The same as a mask of ones."""
+    model = _build("T5ConditionalGenerate")
+    prompt = np.array([[5, 8, 9, 11], [6, 7, 20, 21]], "int32")
+    ones, start = np.ones_like(prompt), np.array([[0, 3, 4], [0, 9, 2]], "int32")
+    full = model(
+        {"input_ids": prompt, "attention_mask": ones, "decoder_input_ids": start}
+    )
+    np.testing.assert_allclose(
+        ops.convert_to_numpy(model.decode(start, model.encode(prompt))),
+        ops.convert_to_numpy(full["last_hidden_state"]),
+        atol=1e-5,
+    )
+    without, with_ones = (
+        model.generate(prompt, mask, max_new_tokens=4, eos_token_id=-1)
+        for mask in (None, ones)
+    )
+    np.testing.assert_array_equal(
+        ops.convert_to_numpy(without), ops.convert_to_numpy(with_ones)
+    )
+
+
 @pytest.mark.parametrize("attention", _V4_ATTENTION)
 def test_deepseek_v4_around_the_compression_window(attention):
     """Outputs shorter than, as long as and longer than the 128-token window."""

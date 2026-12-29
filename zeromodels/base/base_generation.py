@@ -7,6 +7,7 @@ from keras import ops
 
 from zeromodels.base import base_attention
 from zeromodels.base.base_mixin import inference_scope
+from zeromodels.base.quick_calls import quick_calls
 from zeromodels.samplers import GreedySampler
 
 # Prefill inputs by the placeholder token they fill. ``pixel_values*`` next to a
@@ -60,7 +61,8 @@ class BaseGeneration:
     Performance comes from a single fused decode loop (``keras.ops.while_loop`` over a
     constant-shape cache) wrapped in a per-backend compiled function -- ``jax.jit`` with
     stateless variable threading on JAX, ``tf.function(jit_compile=True)`` on
-    TensorFlow, eager on Torch -- cached on the instance. Decoding strategy is a
+    TensorFlow, eager inside :func:`~zeromodels.base.quick_calls.quick_calls` on Torch
+    -- cached on the instance. Decoding strategy is a
     pluggable :class:`~zeromodels.samplers.Sampler` (greedy by default); for
     stochastic samplers the random noise is drawn once *outside* the loop (via a
     ``SeedGenerator``) and consumed as a per-row inverse-CDF categorical draw, so the
@@ -607,7 +609,7 @@ class BaseGeneration:
         return fn
 
     def run_compiled(self, fn, runtime_args, noise):
-        with inference_scope():
+        with inference_scope(), quick_calls():
             out = fn(runtime_args, noise)
         return ops.convert_to_numpy(out)
 
@@ -616,7 +618,7 @@ class BaseGeneration:
     ):
         # inference_scope disables autograd on torch (keeps the eager decode loop
         # graph-free); a no-op on JAX / TensorFlow, which don't tape gradients here.
-        with inference_scope():
+        with inference_scope(), quick_calls():
             out = self.decode_loop(
                 cache, logits, prompt_len, noise, max_new_tokens, eos, sampler
             )

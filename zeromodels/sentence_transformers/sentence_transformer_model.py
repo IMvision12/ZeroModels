@@ -10,9 +10,7 @@ import keras
 from keras import layers, ops
 
 from zeromodels.base import BaseModel
-from zeromodels.base.base_mixin import inference_scope, warn_skipped
-from zeromodels.conversion.hf_download_utils import download_hf_state_dict
-from zeromodels.conversion.weight_transfer_util import skip_mismatched_weights
+from zeromodels.base.base_mixin import inference_scope
 
 from .sentence_transformer_backbones import SENTENCE_TRANSFORMER_BACKBONES, get_backbone
 from .sentence_transformer_config import SentenceTransformerConfig
@@ -463,7 +461,6 @@ class ZMSentenceTransformer(BaseModel):
         load_weights=True,
         variant=None,
         skip_mismatch=False,
-        quantization=None,
         **kwargs,
     ):
         """Load from a Sentence-Transformers (or plain MPNet) Hub repo.
@@ -497,33 +494,32 @@ class ZMSentenceTransformer(BaseModel):
         model_kwargs = cls.config_from_hf(hf_config)
         model_kwargs.update(sidecar)
         model_kwargs.update(kwargs)
-        model = cls(**model_kwargs)
-        model.source_revision = revision
-        if not load_weights:
-            return model
-        state_dict = download_hf_state_dict(hf_id, token=token, revision=revision)
-        completed = False
-        try:
-            if dense_paths:
-                from .convert_sentence_transformer_hf_to_keras import (
-                    load_dense_state_dict,
-                )
 
-                model._st_dense_states = [
-                    load_dense_state_dict(hf_id, path, token=token, revision=revision)
-                    for path in dense_paths
-                ]
-            with skip_mismatched_weights(skip_mismatch) as skipped:
-                cls._quantized_transfer(model, state_dict, quantization, skip_mismatch)
-            completed = True
-        finally:
-            close = getattr(state_dict, "close", None)
-            if callable(close):
-                close(completed=completed)
-            if hasattr(model, "_st_dense_states"):
+        def build():
+            model = cls(**model_kwargs)
+            model.source_revision = revision
+            return model
+
+        if not load_weights:
+            return build()
+
+        def convert(model, state_dict):
+            if not dense_paths:
+                return cls.transfer_from_hf(model, state_dict)
+            from .convert_sentence_transformer_hf_to_keras import load_dense_state_dict
+
+            model._st_dense_states = [
+                load_dense_state_dict(hf_id, path, token=token, revision=revision)
+                for path in dense_paths
+            ]
+            try:
+                cls.transfer_from_hf(model, state_dict)
+            finally:
                 del model._st_dense_states
-        warn_skipped(skipped)
-        return model
+
+        return cls._load_converted(
+            build, convert, hf_id, skip_mismatch, token=token, revision=revision
+        )
 
     @classmethod
     def _st_sidecar_kwargs(cls, hf_id, token=None, revision=None):
